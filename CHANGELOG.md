@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/stock-web-library`, newest first.
 
+## 0.1.1
+
+Pins the platform's shared development builds: interface-web-library 0.5.0-development.43, money-web-library 0.1.1-development.7 and qr-code-web-library 0.1.1-development.7, so every platform library gets one copy of each.
+
 ## 0.1.0
 
 Stock for web applications. Tables, triggers and the `stock_level` view (migration `0001-stock`, recorded in
