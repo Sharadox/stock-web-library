@@ -1,0 +1,29 @@
+@use "style/stock" as *;
+
+.list {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.place {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: $text;
+  text-align: start;
+  a {
+    color: inherit;
+  }
+  strong {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+}
+.none {
+  color: $soft;
+}

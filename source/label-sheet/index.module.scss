@@ -1,0 +1,90 @@
+@use "style/stock" as *;
+
+// An A4 sheet of 24 labels, 70 × 37 mm, edge to edge (the common 3 × 8 sheets).
+@page {
+  size: A4;
+  margin: 0;
+}
+
+.labels {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  width: 100%;
+  overflow-x: auto;
+}
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 210mm;
+  max-width: 100%;
+  h2 {
+    margin: 0;
+    color: $text;
+  }
+}
+.sheet {
+  display: grid;
+  grid-template-columns: repeat(3, 70mm);
+  grid-auto-rows: 37mm;
+  align-content: start;
+  box-sizing: border-box;
+  width: 210mm;
+  height: 297mm;
+  padding: 0.5mm 0;
+  background: #ffffff;
+  color: #000000;
+  box-shadow: 0 0 0 1px $line;
+  break-after: page;
+}
+.label {
+  display: flex;
+  align-items: center;
+  gap: 3mm;
+  box-sizing: border-box;
+  padding: 3mm 4mm;
+  overflow: hidden;
+}
+.code {
+  flex: none;
+  width: 29mm;
+  height: 29mm;
+}
+.words {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1mm;
+  min-width: 0;
+  text-align: start;
+  strong {
+    font-size: 16pt;
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+  }
+  span {
+    font-size: 9pt;
+    overflow-wrap: anywhere;
+  }
+  small {
+    font-family: ui-monospace, monospace;
+    font-size: 8pt;
+    letter-spacing: 0.1em;
+  }
+}
+
+@media print {
+  .labels {
+    gap: 0;
+    overflow: visible;
+  }
+  .bar {
+    display: none;
+  }
+  .sheet {
+    box-shadow: none;
+  }
+}

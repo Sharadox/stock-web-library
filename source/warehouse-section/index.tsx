@@ -1,0 +1,129 @@
+"use client";
+import { Suspense, use, useMemo, useState } from "react";
+import { Button } from "@sharadox/interface-web-library/button";
+import { Card } from "@sharadox/interface-web-library/card";
+import { EmptyState } from "@sharadox/interface-web-library/empty-state";
+import { SkeletonValue } from "@sharadox/interface-web-library/skeleton-value";
+import { TextField } from "@sharadox/interface-web-library/text-field";
+import { useOptimisticList } from "@sharadox/interface-web-library/optimistic-list";
+import { useScreenAction } from "@sharadox/interface-web-library/screen-action";
+import { explainStockRefusal, STOCK_WORDS, say } from "@sharadox/stock-web-library/stock-words";
+import { WarehouseCard } from "@sharadox/stock-web-library/warehouse-card";
+import styles from "./index.module.scss";
+import type { Warehouse } from "@sharadox/stock-web-library/stock/type";
+import type { WarehouseSectionProperties } from "@sharadox/stock-web-library/warehouse-section/type";
+
+type Shown = Omit<WarehouseSectionProperties, "warehouses"> & { warehouses: readonly Warehouse[] | undefined };
+
+/** The section: Add Warehouse first, then one card per warehouse, or a skeleton while they are on their way. */
+function SectionView({ locale, warehouses, onCreateWarehouse, onDeleteWarehouse, ...card }: Shown) {
+  const words = useMemo(
+    () => ({
+      done: say(STOCK_WORDS.common.saved, locale),
+      failed: say(STOCK_WORDS.common.failed, locale),
+      explain: (refusal: { reason: string }) => explainStockRefusal(refusal, locale),
+    }),
+    [locale],
+  );
+  const run = useScreenAction(words);
+  const list = useOptimisticList(warehouses ?? [], (warehouse) => warehouse.identifier);
+  const [adding, setAdding] = useState(false);
+  return (
+    <div className={styles.section}>
+      <Card
+        title={say(STOCK_WORDS.warehouse.warehouses, locale)}
+        action={
+          <Button
+            look="secondary"
+            icon="plus"
+            disabled={warehouses === undefined || adding}
+            onClick={() => setAdding(true)}
+          >
+            {say(STOCK_WORDS.warehouse.add, locale)}
+          </Button>
+        }
+      >
+        {adding && (
+          <form
+            className={styles.form}
+            onSubmit={(event) => {
+              event.preventDefault();
+              const identifier = String(new FormData(event.currentTarget).get("identifier")).trim();
+              setAdding(false);
+              void list.add({ id: "", identifier, addressId: null, locations: [] }, () =>
+                run(() => onCreateWarehouse({ identifier }), say(STOCK_WORDS.common.added, locale)),
+              );
+            }}
+          >
+            <TextField
+              label={say(STOCK_WORDS.warehouse.identifier, locale)}
+              name="identifier"
+              required
+              maxLength={64}
+              hint={say(STOCK_WORDS.warehouse.identifierHint, locale)}
+            />
+            <div className={styles.buttons}>
+              <Button type="button" look="plain" onClick={() => setAdding(false)}>
+                {say(STOCK_WORDS.common.cancel, locale)}
+              </Button>
+              <Button type="submit" look="primary">
+                {say(STOCK_WORDS.common.save, locale)}
+              </Button>
+            </div>
+          </form>
+        )}
+        {warehouses === undefined ? (
+          <SkeletonValue width="24ch" label={say(STOCK_WORDS.common.loading, locale)} />
+        ) : (
+          list.items.length === 0 && (
+            <EmptyState
+              compact
+              icon="package"
+              title={say(STOCK_WORDS.warehouse.noWarehouses, locale)}
+              description={say(STOCK_WORDS.warehouse.noWarehousesText, locale)}
+            />
+          )
+        )}
+      </Card>
+      {list.items.map(({ item, pending }) => (
+        <WarehouseCard
+          key={item.identifier}
+          locale={locale}
+          warehouse={item}
+          pending={pending || !item.id}
+          words={words}
+          onDelete={
+            onDeleteWarehouse &&
+            (() =>
+              void list.remove(item.identifier, () =>
+                run(() => onDeleteWarehouse(item.id), say(STOCK_WORDS.common.deleted, locale)),
+              ))
+          }
+          {...card}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** The section once its warehouses are there. */
+function LoadedSection({ warehouses, ...properties }: WarehouseSectionProperties) {
+  return <SectionView {...properties} warehouses={warehouses instanceof Promise ? use(warehouses) : warehouses} />;
+}
+
+/**
+ * The stock's Warehouses and Locations: Add Warehouse first, then one card per warehouse with its storage locations,
+ * Add Location, and Print Labels (its label sheet). Additions show at once and deletions go at once, with a loader
+ * until the server answers, taken back if refused (a warehouse or location with stock history stays), with a
+ * notification either way.
+ *
+ * @example
+ * <WarehouseSection locale="en" warehouses={warehouses} labelHref={(warehouse) => `/en/stock/label/${warehouse.id}`} … />
+ */
+export function WarehouseSection(properties: WarehouseSectionProperties) {
+  return (
+    <Suspense fallback={<SectionView {...properties} warehouses={undefined} />}>
+      <LoadedSection {...properties} />
+    </Suspense>
+  );
+}

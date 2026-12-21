@@ -1,0 +1,125 @@
+// @vitest-environment happy-dom
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import { ToastProvider } from "@sharadox/interface-web-library/toast";
+import { StockItemSection } from "@sharadox/stock-web-library/stock-item-section";
+import type { StockItemSectionProperties } from "@sharadox/stock-web-library/stock-item-section/type";
+import type { StockItem } from "@sharadox/stock-web-library/stock/type";
+
+afterEach(cleanup);
+
+const linen: StockItem = {
+  id: "i1",
+  name: "Linen",
+  sku: "LIN",
+  unit: "meter",
+  minimum: 20,
+  suppliers: [],
+  level: {
+    onHand: 12.5,
+    reserved: 4,
+    free: 8.5,
+    places: [
+      { storageLocationId: "l1", warehouseId: "w1", warehouseIdentifier: "workshop", code: "F-03", quantity: 12.5 },
+    ],
+  },
+};
+const foam: StockItem = {
+  ...linen,
+  id: "i2",
+  name: "Foam",
+  sku: "FOA",
+  unit: "piece",
+  minimum: null,
+  level: { onHand: 0, reserved: 0, free: 0, places: [] },
+};
+
+const section = (properties: Partial<StockItemSectionProperties>) => (
+  <ToastProvider label="Communications" dismissLabel="Dismiss">
+    <StockItemSection
+      locale="en"
+      items={[linen, foam]}
+      warehouseName={(identifier) => (identifier === "workshop" ? "Workshop" : identifier)}
+      onCreate={vi.fn(async () => null)}
+      onUpdate={vi.fn(async () => null)}
+      onDelete={vi.fn(async () => null)}
+      {...properties}
+    />
+  </ToastProvider>
+);
+const table = () => within(screen.getByRole("table"));
+const menu = (name: string) => fireEvent.click(table().getByRole("button", { name: `More · ${name}` }));
+
+test("shows each item's stock on hand, reserved and free, below its minimum, and where it is", () => {
+  render(section({}));
+  expect(screen.getByRole("heading", { name: "Items" })).toBeTruthy();
+  const row = table().getByText("Linen").closest("tr")!;
+  expect(within(row).getByText("12.5 m", { selector: "td" })).toBeTruthy();
+  expect(within(row).getByText("Below Minimum")).toBeTruthy();
+  expect(within(row).getByText("Workshop · F-03")).toBeTruthy();
+  const empty = table().getByText("Foam").closest("tr")!;
+  expect(within(empty).getByText("None in Stock")).toBeTruthy();
+  expect(within(empty).queryByText("Below Minimum")).toBeNull();
+  fireEvent.click(table().getByRole("button", { name: /Name/ }));
+  expect(table().getAllByRole("row")[1]!.textContent).toContain("Foam");
+  fireEvent.click(screen.getByRole("button", { name: "Add Item" }));
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close" }));
+});
+
+test("adds an item at once, then edits and deletes, each told to the server", async () => {
+  const onCreate = vi.fn(async () => null);
+  const onUpdate = vi.fn(async () => null);
+  const onDelete = vi.fn(async () => null);
+  render(section({ onCreate, onUpdate, onDelete }));
+  fireEvent.click(screen.getByRole("button", { name: "Add Item" }));
+  const dialog = within(screen.getByRole("dialog"));
+  fireEvent.change(dialog.getByRole("textbox", { name: "Name" }), { target: { value: " Velvet " } });
+  fireEvent.change(dialog.getByRole("textbox", { name: "SKU" }), { target: { value: "VEL" } });
+  fireEvent.click(dialog.getByRole("combobox", { name: "Unit" }));
+  fireEvent.click(dialog.getByRole("option", { name: "Kilogram" }));
+  await act(async () => fireEvent.submit(dialog.getByRole("textbox", { name: "Name" }).closest("form")!));
+  expect(onCreate).toHaveBeenCalledWith({ name: "Velvet", sku: "VEL", unit: "kilogram", minimum: null });
+  expect(table().getByText("Velvet")).toBeTruthy();
+  menu("Linen");
+  fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
+  const edit = within(screen.getByRole("dialog"));
+  expect((edit.getByRole("textbox", { name: "Name" }) as HTMLInputElement).value).toBe("Linen");
+  fireEvent.change(edit.getByRole("textbox", { name: "Name" }), { target: { value: "Linen, Natural" } });
+  await act(async () => fireEvent.submit(edit.getByRole("textbox", { name: "Name" }).closest("form")!));
+  expect(onUpdate).toHaveBeenCalledWith({
+    stockItemId: "i1",
+    name: "Linen, Natural",
+    sku: "LIN",
+    unit: "meter",
+    minimum: 20,
+  });
+  expect(table().getByText("Linen, Natural")).toBeTruthy();
+  menu("Foam");
+  await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: "Delete" })));
+  expect(onDelete).toHaveBeenCalledWith("i2");
+  expect(table().queryByText("Foam")).toBeNull();
+});
+
+test("takes a refused edit back, closes the form on Cancel, and has no Delete without onDelete", async () => {
+  const onUpdate = vi.fn(async () => ({ reason: "sku-taken" }));
+  render(section({ onUpdate, onDelete: undefined, locale: "pt" }));
+  fireEvent.click(table().getByRole("button", { name: "Mais · Linen" }));
+  expect(screen.queryByRole("menuitem", { name: "Eliminar" })).toBeNull();
+  fireEvent.click(screen.getByRole("menuitem", { name: "Editar" }));
+  const edit = within(screen.getByRole("dialog"));
+  fireEvent.change(edit.getByRole("textbox", { name: "Referência" }), { target: { value: "FOA" } });
+  await act(async () => fireEvent.submit(edit.getByRole("textbox", { name: "Nome" }).closest("form")!));
+  expect(await screen.findByText("Outro artigo tem essa referência.")).toBeTruthy();
+  expect(table().getByText("LIN")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Adicionar Artigo" }));
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancelar" }));
+  expect(screen.queryByRole("textbox", { name: "Nome" })).toBeNull();
+});
+
+test("shows skeleton rows and no Add while the items are on their way, then the empty state", async () => {
+  render(section({ items: new Promise(() => {}) }));
+  expect((screen.getByRole("button", { name: "Add Item" }) as HTMLButtonElement).disabled).toBe(true);
+  cleanup();
+  await act(async () => render(section({ items: Promise.resolve([]) })));
+  expect(screen.getAllByText("No Items Yet").length).toBeGreaterThan(0);
+});
