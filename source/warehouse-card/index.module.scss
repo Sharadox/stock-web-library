@@ -1,0 +1,57 @@
+@use "style/stock" as *;
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.locations {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.location {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 8px;
+  border-top: 1px solid $line;
+}
+.code {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  color: $text;
+  a {
+    color: inherit;
+    font-weight: 600;
+  }
+  small {
+    color: $soft;
+    font-family: ui-monospace, monospace;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+  }
+}
+.form {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  width: 100%;
+}
+.none {
+  margin: 0;
+  color: $soft;
+}
+.pending {
+  opacity: 0.6;
+}

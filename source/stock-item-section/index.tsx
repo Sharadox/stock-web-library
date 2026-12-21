@@ -1,0 +1,225 @@
+"use client";
+import { Suspense, use, useMemo, useState } from "react";
+import { ActionMenu } from "@sharadox/interface-web-library/action-menu";
+import { Button } from "@sharadox/interface-web-library/button";
+import { Card } from "@sharadox/interface-web-library/card";
+import { DataTable } from "@sharadox/interface-web-library/data-table";
+import { Dialog } from "@sharadox/interface-web-library/dialog";
+import { EmptyState } from "@sharadox/interface-web-library/empty-state";
+import { StatusBadge } from "@sharadox/interface-web-library/status-badge";
+import { useOptimisticList } from "@sharadox/interface-web-library/optimistic-list";
+import { useScreenAction } from "@sharadox/interface-web-library/screen-action";
+import { StockItemForm } from "@sharadox/stock-web-library/stock-item-form";
+import { StockPlaceList } from "@sharadox/stock-web-library/stock-place-list";
+import {
+  explainStockRefusal,
+  formatQuantity,
+  STOCK_WORDS,
+  say,
+  tableWords,
+} from "@sharadox/stock-web-library/stock-words";
+import styles from "./index.module.scss";
+import type { StockItemValues } from "@sharadox/stock-web-library/stock-item-form/type";
+import type { StockItemSectionProperties } from "@sharadox/stock-web-library/stock-item-section/type";
+import type { StockItem } from "@sharadox/stock-web-library/stock/type";
+
+type Shown = Omit<StockItemSectionProperties, "items"> & { items: readonly StockItem[] | undefined };
+
+/** A new item as it shows until the page reads it again: no stock yet. */
+const draft = (values: StockItemValues): StockItem => ({
+  id: `new-${values.sku}`,
+  ...values,
+  suppliers: [],
+  level: { onHand: 0, reserved: 0, free: 0, places: [] },
+});
+
+/** The card: Add Item, then the table, or skeleton rows while the items are on their way. */
+function SectionView({ locale, items, warehouseName, locationHref, onCreate, onUpdate, onDelete }: Shown) {
+  const words = useMemo(
+    () => ({
+      done: say(STOCK_WORDS.common.saved, locale),
+      failed: say(STOCK_WORDS.common.failed, locale),
+      explain: (refusal: { reason: string }) => explainStockRefusal(refusal, locale),
+    }),
+    [locale],
+  );
+  const run = useScreenAction(words);
+  const list = useOptimisticList(items ?? [], (item) => item.id);
+  // Changes shown at once, by item id, until the page reads the items again.
+  const [edited, setEdited] = useState<Record<string, StockItem>>({});
+  // The form open: "" to add, an item's id to edit it, null for none.
+  const [editing, setEditing] = useState<string | null>(null);
+  const editedItem = editing ? list.items.find(({ item }) => item.id === editing)?.item : undefined;
+
+  const save = async (values: StockItemValues) => {
+    const item = editedItem;
+    setEditing(null);
+    if (!item) {
+      await list.add(draft(values), () => run(() => onCreate(values), say(STOCK_WORDS.common.added, locale)));
+      return;
+    }
+    setEdited((shown) => ({ ...shown, [item.id]: { ...item, ...values } }));
+    const done = await run(() => onUpdate({ ...values, stockItemId: item.id }));
+    if (!done)
+      setEdited((shown) => {
+        const back = { ...shown };
+        delete back[item.id];
+        return back;
+      });
+  };
+
+  const quantity = (item: StockItem, value: number) => formatQuantity(value, item.unit, locale);
+  const pending = new Set(list.items.filter(({ pending }) => pending).map(({ item }) => item.id));
+  const rows = items === undefined ? undefined : list.items.map(({ item }) => edited[item.id] ?? item);
+  return (
+    <Card
+      title={say(STOCK_WORDS.item.items, locale)}
+      action={
+        <Button look="secondary" icon="plus" disabled={items === undefined} onClick={() => setEditing("")}>
+          {say(STOCK_WORDS.item.add, locale)}
+        </Button>
+      }
+    >
+      <DataTable<StockItem>
+        caption={say(STOCK_WORDS.item.items, locale)}
+        rows={rows}
+        identify={(item) => item.id}
+        words={tableWords(locale)}
+        primary="name"
+        columns={[
+          {
+            key: "name",
+            label: say(STOCK_WORDS.item.name, locale),
+            sortable: true,
+            compare: (first, second) => first.name.localeCompare(second.name),
+            cell: (item) => (
+              <span className={pending.has(item.id) ? `${styles.name} ${styles.pending}` : styles.name}>
+                <strong>{item.name}</strong>
+                <small>{item.sku}</small>
+              </span>
+            ),
+          },
+          {
+            key: "unit",
+            label: say(STOCK_WORDS.item.unit, locale),
+            cell: (item) => say(STOCK_WORDS.unit[item.unit], locale),
+          },
+          {
+            key: "on-hand",
+            label: say(STOCK_WORDS.item.onHand, locale),
+            align: "end",
+            cell: (item) => quantity(item, item.level.onHand),
+          },
+          {
+            key: "reserved",
+            label: say(STOCK_WORDS.item.reserved, locale),
+            align: "end",
+            cell: (item) => quantity(item, item.level.reserved),
+          },
+          {
+            key: "free",
+            label: say(STOCK_WORDS.item.free, locale),
+            align: "end",
+            cell: (item) => (
+              <span className={styles.free}>
+                {quantity(item, item.level.free)}
+                {item.minimum !== null && item.level.free < item.minimum && (
+                  <StatusBadge tone="warning">{say(STOCK_WORDS.item.belowMinimum, locale)}</StatusBadge>
+                )}
+              </span>
+            ),
+          },
+          {
+            key: "where",
+            label: say(STOCK_WORDS.item.where, locale),
+            cell: (item) => (
+              <StockPlaceList
+                locale={locale}
+                places={item.level.places}
+                unit={item.unit}
+                warehouseName={warehouseName}
+                locationHref={locationHref}
+              />
+            ),
+          },
+        ]}
+        actions={(item) => (
+          <ActionMenu
+            label={`${say(STOCK_WORDS.common.more, locale)} · ${item.name}`}
+            items={[
+              {
+                key: "edit",
+                label: say(STOCK_WORDS.common.edit, locale),
+                icon: "pencil",
+                disabled: pending.has(item.id),
+                onSelect: () => setEditing(item.id),
+              },
+              ...(onDelete
+                ? [
+                    {
+                      key: "delete",
+                      label: say(STOCK_WORDS.common.delete, locale),
+                      icon: "trash" as const,
+                      tone: "danger" as const,
+                      disabled: pending.has(item.id),
+                      onSelect: () =>
+                        void list.remove(item.id, () =>
+                          run(() => onDelete(item.id), say(STOCK_WORDS.common.deleted, locale)),
+                        ),
+                    },
+                  ]
+                : []),
+            ]}
+          />
+        )}
+        empty={
+          <EmptyState
+            compact
+            icon="package"
+            title={say(STOCK_WORDS.item.noItems, locale)}
+            description={say(STOCK_WORDS.item.noItemsText, locale)}
+          />
+        }
+      />
+      <Dialog
+        open={editing !== null}
+        onClose={() => setEditing(null)}
+        title={say(editedItem ? STOCK_WORDS.item.edit : STOCK_WORDS.item.add, locale)}
+        closeLabel={say(STOCK_WORDS.common.close, locale)}
+      >
+        {editing !== null && (
+          <StockItemForm
+            key={editing}
+            locale={locale}
+            item={editedItem && (edited[editedItem.id] ?? editedItem)}
+            onSubmit={(values) => void save(values)}
+            onCancel={() => setEditing(null)}
+          />
+        )}
+      </Dialog>
+    </Card>
+  );
+}
+
+/** The section once its items are there. */
+function LoadedSection({ items, ...properties }: StockItemSectionProperties) {
+  return <SectionView {...properties} items={items instanceof Promise ? use(items) : items} />;
+}
+
+/**
+ * The stock's Items: the catalogue in a table (a card list on phones) with each item's stock on hand, reserved and
+ * free (marked below its minimum), and where it is; Add Item first, then Edit and Delete per item in a dialog. An
+ * added item shows at once, an edited one changes at once and a deleted one goes at once, with a loader until the
+ * server answers, taken back if refused, with a notification either way. While the items are on their way, the
+ * card shows with skeleton rows and Add disabled.
+ *
+ * @example
+ * <StockItemSection locale="en" items={items} warehouseName={name} onCreate={create} onUpdate={update} onDelete={remove} />
+ */
+export function StockItemSection(properties: StockItemSectionProperties) {
+  return (
+    <Suspense fallback={<SectionView {...properties} items={undefined} />}>
+      <LoadedSection {...properties} />
+    </Suspense>
+  );
+}
