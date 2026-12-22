@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/stock-web-library`, newest first.
 
+## 0.1.3
+
+interface-web-library 0.5.3: one copy.
+
 ## 0.1.2
 
 LabelSheet centers the sheet only while it fits (safe center): on a phone it scrolls from its first label. Moves to interface-web-library 0.5.2-development.50 and money-web-library 0.1.2-development.11, the one interface build every site shares. It moves to qr-code-web-library 0.1.2-development.11 too.
