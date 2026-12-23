@@ -256,7 +256,7 @@ onDelete?, hideTitle? })`: the Items table (cards on phones) with on hand, reser
 - **`warehouse-section`** `WarehouseSection({ locale, warehouses, warehouseName?, labelHref?, locationHref?,
 onCreateWarehouse, onDeleteWarehouse?, onCreateLocation, onDeleteLocation?, hideTitle? })`: Add Warehouse, then a
   **`warehouse-card`** `WarehouseCard` per warehouse with its locations, Add Location and Print Labels.
-- `hideTitle` (both): no title of its own, under a section heading that already names it.
+- The Items start by name, A to Z (the sort select shows it). `hideTitle` (both): no title of its own, under a section heading that already names it.
 - **`supplier-order-section`** `SupplierOrderSection({ locale, orders, supplierName, stockItems, locations,
 warehouseName?, onPlace, onCancel, onRecordArrival })`: tabs by state (Drafts, Arriving, Arrived, Canceled), a
   **`supplier-order-card`** `SupplierOrderCard` per order with Place Order, Record Arrival and Cancel Order.

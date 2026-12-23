@@ -4,7 +4,7 @@ What changed in each version of `@sharadox/stock-web-library`, newest first.
 
 ## 0.1.6
 
-StockItemSection and WarehouseSection take hideTitle, for a page whose section heading already names them.
+StockItemSection and WarehouseSection take hideTitle, for a page whose section heading already names them. The Items table starts by name, A to Z, and its sort select says so (it said Sort By as its label and its value).
 
 ## 0.1.5
 
