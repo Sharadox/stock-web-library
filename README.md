@@ -255,7 +255,9 @@ onCreate, onUpdate, onDelete?, hideTitle? })`: the Items table (cards on phones)
   where; Add Item, Edit, Delete. `items` may be a promise (skeleton rows until it resolves). With `suppliers`
   (`{ id, name }`), Add and Edit also set who the item is bought from: Supplier (or No Supplier), the Supplier's
   Reference and the Unit Cost (`currency`, `EUR` unless told), the one chosen becoming its first supplier, its others
-  kept; the values then carry `suppliers` as `stock-item-create` and `-update` take them. **`stock-item-form`**
+  kept; the values then carry `suppliers` as `stock-item-create` and `-update` take them (a supplier chosen without a
+  Unit Cost says so under the field, and Save waits for it). An added item shows at once and is known by its SKU, so
+  the page's own row takes over from it as soon as the items are read again (never shown twice). **`stock-item-form`**
   `StockItemForm` (types `StockItemValues`, `StockItemSupplierValues`, `SupplierChoice`).
 - **`warehouse-section`** `WarehouseSection({ locale, warehouses, warehouseName?, labelHref?, locationHref?,
 onCreateWarehouse, onDeleteWarehouse?, onCreateLocation, onDeleteLocation?, hideTitle? })`: Add Warehouse, then a

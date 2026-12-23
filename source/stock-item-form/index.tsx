@@ -28,7 +28,8 @@ const currencySymbol = (currency: string, locale: string) =>
  * The fields of a stock item: its name, SKU, unit (fixed once it has stock history, which the server refuses to
  * change) and minimum, with Cancel and Save. Given `suppliers`, also who it is bought from: Supplier (or No
  * Supplier), the Supplier's Reference and the Unit Cost, the item's first supplier's to start with; the one chosen
- * becomes its first supplier and its other suppliers' prices are kept (Save waits for a unit cost).
+ * becomes its first supplier and its other suppliers' prices are kept (Save waits for a unit cost, and the field
+ * says so while it is empty).
  *
  * @example
  * <StockItemForm locale="en" item={item} suppliers={[{ id, name: "Têxteis Lda" }]} currency="EUR" onSubmit={save} onCancel={close} />
@@ -146,6 +147,7 @@ export function StockItemForm({
                 decimals={2}
                 prefix={currencySymbol(currency, numberLocale(locale))}
                 hint={say(STOCK_WORDS.item.unitCostHint, locale)}
+                {...(unitCost === null ? { error: say(STOCK_WORDS.item.unitCostMissing, locale) } : {})}
               />
             </>
           )}
