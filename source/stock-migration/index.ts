@@ -351,6 +351,39 @@ function stockMigration(schema: string, actorTable: string): string {
 `;
 }
 
+/** A row's own data, apart from the audit columns (which the database fills, and empties when an author goes). */
+const OWN_DATA = (row: "new" | "old") =>
+  `(to_jsonb(${row}) - array['created_at', 'created_by', 'last_updated_at', 'last_updated_by'])`;
+
+/**
+ * 0002: deleting an Application Account empties its records' `created_by` and `last_updated_by` (`ON DELETE SET
+ * NULL`), an update that the "lines change only while a draft" and "history never changes" checks refused, so an
+ * account behind a placed supplier order or a movement couldn't be deleted. Both checks now look at the row's own
+ * data only: a placed order's lines and the history still never change.
+ */
+function authorDeleteMigration(schema: string): string {
+  return `
+      create or replace function supplier_order_line_draft_check() returns trigger
+      language plpgsql set search_path = ${schema} as $$
+      begin
+        if supplier_order_state(new.supplier_order_id) <> 'draft'
+          and (tg_op = 'INSERT' or ${OWN_DATA("new")} is distinct from ${OWN_DATA("old")}) then
+          raise exception 'a supplier order''s lines change only while it is a draft' using errcode = '23514';
+        end if;
+        return new;
+      end $$;
+
+      create or replace function stock_history_check() returns trigger
+      language plpgsql set search_path = ${schema} as $$
+      begin
+        if ${OWN_DATA("new")} is distinct from ${OWN_DATA("old")} then
+          raise exception '% is history and never changes', tg_table_name using errcode = '23514';
+        end if;
+        return new;
+      end $$;
+`;
+}
+
 /**
  * stock-web-library's migrations, forward only, for `migrate` (or `migrateStock`, which runs them in the right
  * schema): the stock's tables and the `stock_level` view in `schema` (`platform` unless told), with the audit columns
@@ -366,5 +399,8 @@ export function createStockMigrations({
 }: StockMigrationOptions = {}): Migration[] {
   checkIdentifier(schema, "schema");
   checkIdentifier(actorTable, "table", { qualified: true });
-  return [{ name: "0001-stock", sql: stockMigration(schema, actorTable) }];
+  return [
+    { name: "0001-stock", sql: stockMigration(schema, actorTable) },
+    { name: "0002-author-delete", sql: authorDeleteMigration(schema) },
+  ];
 }

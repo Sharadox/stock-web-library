@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/stock-web-library`, newest first.
 
+## 0.1.4
+
+Migration 0002-author-delete: deleting an account behind a placed supplier order, an arrival or a movement no longer fails; a placed order's lines and the history still never change.
+
 ## 0.1.3
 
 interface-web-library 0.5.3: one copy.
