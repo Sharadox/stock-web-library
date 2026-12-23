@@ -262,12 +262,16 @@ onCreate, onUpdate, onDelete?, hideTitle? })`: the Items table (cards on phones)
   Reference and the Unit Cost (`currency`, `EUR` unless told), the one chosen becoming its first supplier, its others
   kept; the values then carry `suppliers` as `stock-item-create` and `-update` take them (a supplier chosen without a
   Unit Cost says so under the field, and Save waits for it). An added item shows at once and is known by its SKU, so
-  the page's own row takes over from it as soon as the items are read again (never shown twice). **`stock-item-form`**
+  the page's own row takes over from it as soon as the items are read again (never shown twice); one whose SKU is
+  already listed still goes to the server, whose refusal (`sku-taken`) shows on SKU and as a notification.
+  **`stock-item-form`**
   `StockItemForm` (`pending?`, `refusal?`: shown on its field) and `stockItemRefusalField(reason)` (types
   `StockItemValues`, `StockItemSupplierValues`, `SupplierChoice`, `StockItemField`).
 - **`warehouse-section`** `WarehouseSection({ locale, warehouses, warehouseName?, labelHref?, locationHref?,
 onCreateWarehouse, onDeleteWarehouse?, onCreateLocation, onDeleteLocation?, hideTitle? })`: Add Warehouse, then a
-  **`warehouse-card`** `WarehouseCard` per warehouse with its locations, Add Location and Print Labels.
+  **`warehouse-card`** `WarehouseCard` per warehouse with its locations, Add Location and Print Labels. An identifier
+  or a code already listed is refused without asking the server, on its field and as a notification, as the server's
+  refusal would be.
 - The Items start by name, A to Z (the sort select shows it). `hideTitle` (both): no title of its own, under a section heading that already names it.
 - **`supplier-order-section`** `SupplierOrderSection({ locale, orders, supplierName, stockItems, locations,
 warehouseName?, suppliers?, currency?, onCreate?, onUpdate?, onPlace, onCancel, onRecordArrival })`: tabs by state
