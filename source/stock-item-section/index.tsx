@@ -26,13 +26,22 @@ import type { DataTableSort } from "@sharadox/interface-web-library/data-table/t
 
 type Shown = Omit<StockItemSectionProperties, "items"> & { items: readonly StockItem[] | undefined };
 
+/** The id of an item shown at once, before the server's row has come in. */
+const DRAFT_PREFIX = "new-";
+
 /** A new item as it shows until the page reads it again: no stock yet. */
 const draft = (values: StockItemValues): StockItem => ({
-  id: `new-${values.sku}`,
+  id: `${DRAFT_PREFIX}${values.sku}`,
   ...values,
   suppliers: [],
   level: { onHand: 0, reserved: 0, free: 0, places: [] },
 });
+
+/**
+ * How an item is known in the list: by its SKU, unique whatever its case, which the item shown at once and the
+ * server's row share, so the server's row takes over as soon as the page reads the items again (never both).
+ */
+const skuKey = (item: StockItem) => item.sku.toLowerCase();
 
 /** An item's suppliers as an edit shows them at once: those given, priced in the section's currency. */
 const shownSuppliers = (item: StockItem, values: StockItemValues, currency: string) =>
@@ -64,7 +73,7 @@ function SectionView({
     [locale],
   );
   const run = useScreenAction(words);
-  const list = useOptimisticList(items ?? [], (item) => item.id);
+  const list = useOptimisticList(items ?? [], skuKey);
   // Changes shown at once, by item id, until the page reads the items again.
   const [edited, setEdited] = useState<Record<string, StockItem>>({});
   // The form open: "" to add, an item's id to edit it, null for none.
@@ -93,6 +102,8 @@ function SectionView({
 
   const quantity = (item: StockItem, value: number) => formatQuantity(value, item.unit, locale);
   const pending = new Set(list.items.filter(({ pending }) => pending).map(({ item }) => item.id));
+  // An item shown at once is changed only once the server's row has taken over (it has no id of its own yet).
+  const waiting = (item: StockItem) => pending.has(item.id) || item.id.startsWith(DRAFT_PREFIX);
   // By name, A to Z, from the start, so the phone's sort select says the order the items are in.
   const [sort, setSort] = useState<DataTableSort>({ key: "name", direction: "ascending" });
   const order = sort.direction === "ascending" ? 1 : -1;
@@ -183,7 +194,7 @@ function SectionView({
                 key: "edit",
                 label: say(STOCK_WORDS.common.edit, locale),
                 icon: "pencil",
-                disabled: pending.has(item.id),
+                disabled: waiting(item),
                 onSelect: () => setEditing(item.id),
               },
               ...(onDelete
@@ -193,9 +204,9 @@ function SectionView({
                       label: say(STOCK_WORDS.common.delete, locale),
                       icon: "trash" as const,
                       tone: "danger" as const,
-                      disabled: pending.has(item.id),
+                      disabled: waiting(item),
                       onSelect: () =>
-                        void list.remove(item.id, () =>
+                        void list.remove(skuKey(item), () =>
                           run(() => onDelete(item.id), say(STOCK_WORDS.common.deleted, locale)),
                         ),
                     },

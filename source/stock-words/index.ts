@@ -50,6 +50,10 @@ export const STOCK_WORDS = {
     belowMinimum: { en: "Below Minimum", pt: "Abaixo do Mínimo" },
     noSupplier: { en: "No Supplier", pt: "Sem Fornecedor" },
     unitCost: { en: "Unit Cost", pt: "Custo Unitário" },
+    unitCostMissing: {
+      en: "Enter the unit cost to save this supplier's price.",
+      pt: "Indique o custo unitário para guardar o preço deste fornecedor.",
+    },
     unitCostHint: {
       en: "What one unit costs from this supplier, before tax.",
       pt: "Quanto custa uma unidade a este fornecedor, sem IVA.",

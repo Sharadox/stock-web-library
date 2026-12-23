@@ -206,3 +206,41 @@ test("with suppliers to choose from, sets an item's supplier, its reference and 
   await act(async () => fireEvent.submit(add.getByRole("textbox", { name: "Name" }).closest("form")!));
   expect(onCreate).toHaveBeenCalledWith({ name: "Zip", sku: "ZIP", unit: "meter", minimum: null, suppliers: [] });
 });
+
+test("an added item shows once: the page's own row takes over from the one shown at once", async () => {
+  const onCreate = vi.fn(async () => null);
+  const drawn = render(section({ onCreate }));
+  fireEvent.click(screen.getByRole("button", { name: "Add Item" }));
+  const dialog = within(screen.getByRole("dialog"));
+  fireEvent.change(dialog.getByRole("textbox", { name: "Name" }), { target: { value: "Velvet" } });
+  fireEvent.change(dialog.getByRole("textbox", { name: "SKU" }), { target: { value: "VEL" } });
+  await act(async () => fireEvent.submit(dialog.getByRole("textbox", { name: "Name" }).closest("form")!));
+  expect(table().getAllByText("Velvet")).toHaveLength(1);
+  // The page reads the items again: the server's row (its own id, the SKU as stored) replaces the one shown.
+  const stored: StockItem = { ...foam, id: "i9", name: "Velvet", sku: "vel" };
+  drawn.rerender(section({ onCreate, items: [linen, foam, stored] }));
+  expect(table().getAllByText("Velvet")).toHaveLength(1);
+  // And it is the server's: it can be deleted by its own id.
+  const onDelete = vi.fn(async () => null);
+  drawn.rerender(section({ onCreate, onDelete, items: [linen, foam, stored] }));
+  menu("Velvet");
+  await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: "Delete" })));
+  expect(onDelete).toHaveBeenCalledWith("i9");
+});
+
+test("with a supplier chosen and no Unit Cost yet, the field says it is needed, and Save waits for it", () => {
+  render(section({ suppliers: [{ id: "p1", name: "Têxteis Lda" }], currency: "EUR" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add Item" }));
+  const add = within(screen.getByRole("dialog"));
+  expect(add.queryByRole("alert")).toBeNull();
+  fireEvent.click(add.getByRole("combobox", { name: "Supplier" }));
+  fireEvent.click(add.getByRole("option", { name: "Têxteis Lda" }));
+  const save = add.getByRole("button", { name: "Save" }) as HTMLButtonElement;
+  expect(save.disabled).toBe(true);
+  expect(add.getByRole("alert").textContent).toBe("Enter the unit cost to save this supplier's price.");
+  expect(add.getByRole("spinbutton", { name: "Unit Cost" }).getAttribute("aria-invalid")).toBe("true");
+  fireEvent.change(add.getByRole("spinbutton", { name: "Unit Cost" }), { target: { value: "4" } });
+  fireEvent.blur(add.getByRole("spinbutton", { name: "Unit Cost" }));
+  expect(add.queryByRole("alert")).toBeNull();
+  expect(save.disabled).toBe(false);
+});

@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/stock-web-library`, newest first.
 
+## 0.1.9
+
+An item added in Stock shows once: it is known by its SKU, so the page's own row takes over from the one shown at once (it showed twice until a reload), and Edit and Delete wait for the server's row. A supplier chosen without a Unit Cost says so under the field (Save waited with no reason). Uses interface-web-library 0.5.7-development.66, money-web-library 0.1.6-development.24 and qr-code-web-library 0.1.6-development.24.
+
 ## 0.1.8
 
 Uses the newest development builds (web-library 0.12.1-development.75, interface-web-library 0.5.5-development.59 and the libraries below them), so the Luis Pires Decor sites install one copy of each.
