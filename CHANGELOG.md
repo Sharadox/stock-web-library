@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/stock-web-library`, newest first.
 
+## 0.1.5
+
+Uses interface-web-library 0.5.4-development.56, money-web-library 0.1.4-development.17 and qr-code-web-library 0.1.4-development.17, so the platform installs one copy of each.
+
 ## 0.1.4
 
 Migration 0002-author-delete: deleting an account behind a placed supplier order, an arrival or a movement no longer fails; a placed order's lines and the history still never change.
