@@ -140,7 +140,9 @@ read back as `Money` (`@sharadox/money-web-library`).
 
 ### Database
 
-- **`stock-migration`** `createStockMigrations(options?)` → `Migration[]`; `STOCK_MIGRATION_TABLE` (`stock_migration`);
+- **`stock-migration`** `createStockMigrations(options?)` → `Migration[]` (`0001-stock`; `0002-author-delete`: a
+  deleted Application Account's records lose their author, while a placed order's lines and the history still never
+  change); `STOCK_MIGRATION_TABLE` (`stock_migration`);
   `STOCK_TABLES`; `STOCK_OUTSIDE_REFERENCES` (`warehouse_address.address_id` → `address`,
   `stock_item_supplier.supplier_party_id` and `supplier_order.supplier_party_id` → `party`, each `RESTRICT`). Type
   `StockMigrationOptions`.

@@ -129,7 +129,7 @@ const level = async (stockItemId: string) =>
 
 test("names its migrations, record table and outside references, and refuses names that aren't plain", () => {
   expect(STOCK_MIGRATION_TABLE).toBe("stock_migration");
-  expect(createStockMigrations().map(({ name }) => name)).toEqual(["0001-stock"]);
+  expect(createStockMigrations().map(({ name }) => name)).toEqual(["0001-stock", "0002-author-delete"]);
   expect(() => createStockMigrations({ actorTable: "account.application_account; drop" })).toThrow(
     "is not a plain table name",
   );
@@ -314,4 +314,35 @@ test("sums movements into stock per location, transfers moving it, and keeps the
   ).rejects.toThrow("history");
   await expect(memory.database.deleteFrom("storage_location").where("id", "=", first).execute()).rejects.toThrow();
   await expect(memory.database.deleteFrom("stock_item").where("id", "=", stockItemId).execute()).rejects.toThrow();
+});
+
+test("lets a deleted account's records lose their author, while placed lines and history still never change", async () => {
+  const actor = await memory.createActor();
+  const stockItemId = await item();
+  const shelf = await location(await warehouse());
+  // The account places an order, receives part of it and records a use: its rows name it in created_by.
+  await sql`select set_config('platform.actor', ${actor}, false)`.execute(memory.database);
+  const { orderId, lineId } = await order(stockItemId, 10);
+  await arrive(lineId, shelf, 4);
+  await move(stockItemId, shelf, -1, "use");
+  await sql`select set_config('platform.actor', '', false)`.execute(memory.database);
+  // Deleting the account (as the account system does) sets those authors to null, through the foreign keys.
+  await sql`delete from account.application_account where id = ${actor}`.execute(memory.database);
+  const line = await memory.database
+    .selectFrom("supplier_order_line")
+    .select("created_by")
+    .where("supplier_order_id", "=", orderId)
+    .executeTakeFirstOrThrow();
+  expect(line.created_by).toBeNull();
+  // The order's own data still never changes once placed, nor does history.
+  await expect(
+    memory.database.updateTable("supplier_order_line").set({ quantity: 12 }).where("id", "=", lineId).execute(),
+  ).rejects.toThrow("only while it is a draft");
+  await expect(
+    memory.database
+      .updateTable("supplier_order_line_arrived")
+      .set({ quantity: 3 })
+      .where("supplier_order_line_id", "=", lineId)
+      .execute(),
+  ).rejects.toThrow("is history and never changes");
 });
