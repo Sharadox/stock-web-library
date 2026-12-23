@@ -14,6 +14,8 @@ export interface SupplierOrderCardProperties {
   warehouseName?: (identifier: string) => string;
   /** Without one, its button isn't there. */
   onPlace?: () => void;
+  /** Edits a draft's lines and reference (an Edit button on drafts). */
+  onEdit?: () => void;
   onCancel?: () => void;
   onRecordArrival?: (arrival: ArrivalValues) => void;
 }
