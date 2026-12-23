@@ -69,7 +69,11 @@ const place = z.object({
 const level = z.object({ onHand: z.number(), reserved: z.number(), free: z.number(), places: z.array(place) });
 const supplierInput = z.object({
   supplierPartyId: id,
-  reference: z.string().max(REFERENCE_MAXIMUM_LENGTH * 2),
+  reference: z
+    .string()
+    .max(REFERENCE_MAXIMUM_LENGTH * 2)
+    .nullable()
+    .optional(),
   unitCostAmount: amount,
 });
 const stockItem = z.object({
@@ -78,7 +82,7 @@ const stockItem = z.object({
   sku: z.string(),
   unit,
   minimum: z.number().nullable(),
-  suppliers: z.array(z.object({ supplierPartyId: id, reference: z.string(), unitCost: money })),
+  suppliers: z.array(z.object({ supplierPartyId: id, reference: z.string().nullable(), unitCost: money })),
   level,
 });
 const stockItemInput = {

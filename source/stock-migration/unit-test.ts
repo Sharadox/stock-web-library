@@ -6,6 +6,8 @@ import {
   STOCK_OUTSIDE_REFERENCES,
   STOCK_TABLES,
 } from "@sharadox/stock-web-library/stock-migration";
+import { createMemoryDatabase } from "@sharadox/database-web-library/memory-database";
+import { migrate } from "@sharadox/database-web-library/migration";
 import { migrateStock } from "@sharadox/stock-web-library/stock-migrate";
 import { createTestStockDatabase } from "@sharadox/stock-web-library/test-stock-database";
 import type { TestStockDatabase } from "@sharadox/stock-web-library/test-stock-database/type";
@@ -129,7 +131,11 @@ const level = async (stockItemId: string) =>
 
 test("names its migrations, record table and outside references, and refuses names that aren't plain", () => {
   expect(STOCK_MIGRATION_TABLE).toBe("stock_migration");
-  expect(createStockMigrations().map(({ name }) => name)).toEqual(["0001-stock", "0002-author-delete"]);
+  expect(createStockMigrations().map(({ name }) => name)).toEqual([
+    "0001-stock",
+    "0002-author-delete",
+    "0003-supplier-reference",
+  ]);
   expect(() => createStockMigrations({ actorTable: "account.application_account; drop" })).toThrow(
     "is not a plain table name",
   );
@@ -345,4 +351,39 @@ test("lets a deleted account's records lose their author, while placed lines and
       .where("supplier_order_line_id", "=", lineId)
       .execute(),
   ).rejects.toThrow("is history and never changes");
+});
+
+test("moves every supplier's reference already written into its presence table, and keeps none empty", async () => {
+  const old = await createMemoryDatabase<StockDatabase>();
+  try {
+    await sql`create schema account;
+      create table account.application_account (id uuid primary key default uuidv7());
+      create schema platform; set search_path = platform, public`.execute(old.database);
+    const [first, second, third] = createStockMigrations();
+    await migrate(old.database, [first!, second!], { table: STOCK_MIGRATION_TABLE });
+    await sql
+      .raw(
+        `begin;
+      insert into stock_item (id, name, sku) values ('0190f0b8-0000-7000-8000-0000000000a1', 'Linen', 'LIN');
+      insert into stock_item_unit_meter (stock_item_id) values ('0190f0b8-0000-7000-8000-0000000000a1');
+      insert into stock_item_supplier (stock_item_id, supplier_party_id, supplier_reference, unit_cost_amount)
+        values ('0190f0b8-0000-7000-8000-0000000000a1', '${SUPPLIER}', 'L-204', 1450);
+      commit`,
+      )
+      .execute(old.database);
+    expect(await migrate(old.database, [first!, second!, third!], { table: STOCK_MIGRATION_TABLE })).toEqual([
+      "0003-supplier-reference",
+    ]);
+    const { rows } = await sql<{ value: string; columns: number }>`select reference.value,
+      (select count(*)::int from information_schema.columns where table_schema = 'platform'
+        and table_name = 'stock_item_supplier' and column_name = 'supplier_reference') as columns
+      from stock_item_supplier_reference reference`.execute(old.database);
+    expect(rows).toEqual([{ value: "L-204", columns: 0 }]);
+    await expect(
+      sql`insert into stock_item_supplier_reference (stock_item_supplier_id, value)
+        select id, '' from stock_item_supplier`.execute(old.database),
+    ).rejects.toThrow();
+  } finally {
+    await old.close();
+  }
 });

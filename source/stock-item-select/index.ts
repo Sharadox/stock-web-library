@@ -48,10 +48,20 @@ export async function readStockItems(
       .execute(),
     database
       .selectFrom("stock_item_supplier")
-      .select(["stock_item_id", "supplier_party_id", "supplier_reference", "unit_cost_amount"])
-      .where("stock_item_id", "in", stockItemIds)
-      .orderBy("unit_cost_amount")
-      .orderBy("supplier_party_id")
+      .leftJoin(
+        "stock_item_supplier_reference",
+        "stock_item_supplier_reference.stock_item_supplier_id",
+        "stock_item_supplier.id",
+      )
+      .select([
+        "stock_item_supplier.stock_item_id",
+        "stock_item_supplier.supplier_party_id",
+        "stock_item_supplier_reference.value as supplier_reference",
+        "stock_item_supplier.unit_cost_amount",
+      ])
+      .where("stock_item_supplier.stock_item_id", "in", stockItemIds)
+      .orderBy("stock_item_supplier.unit_cost_amount")
+      .orderBy("stock_item_supplier.supplier_party_id")
       .execute(),
     readStockLevels(database, stockItemIds),
   ]);

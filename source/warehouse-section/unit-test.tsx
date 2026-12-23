@@ -104,3 +104,63 @@ test("hideTitle: under a section heading that already says it, the card has no t
   await act(async () => render(section({ hideTitle: true })));
   expect(screen.queryByRole("heading", { name: "Warehouses and Locations" })).toBeNull();
 });
+
+test("a refused warehouse or location keeps its form open as typed, the refusal on its field", async () => {
+  const onCreateWarehouse = vi.fn(async () => ({ reason: "identifier-taken" }) as { reason: string } | null);
+  const onCreateLocation = vi.fn(async () => ({ reason: "code-taken" }) as { reason: string } | null);
+  render(section({ onCreateWarehouse, onCreateLocation }));
+  fireEvent.click(screen.getByRole("button", { name: "Add Warehouse" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Identifier" }), { target: { value: "store" } });
+  await act(async () => fireEvent.submit(screen.getByRole("textbox", { name: "Identifier" }).closest("form")!));
+  const identifier = screen.getByRole("textbox", { name: "Identifier" }) as HTMLInputElement;
+  expect(identifier.value).toBe("store");
+  expect(identifier.getAttribute("aria-invalid")).toBe("true");
+  expect(screen.getAllByText("Another warehouse has that identifier.").length).toBeGreaterThan(0);
+  expect(onCreateWarehouse).not.toHaveBeenCalled();
+  // The server's own refusal shows on the field too.
+  fireEvent.change(identifier, { target: { value: "store-2" } });
+  await act(async () => fireEvent.submit(identifier.closest("form")!));
+  expect(onCreateWarehouse).toHaveBeenCalledWith({ identifier: "store-2" });
+  expect(identifier.getAttribute("aria-invalid")).toBe("true");
+  onCreateWarehouse.mockImplementation(async () => null);
+  fireEvent.change(identifier, { target: { value: "annex" } });
+  await act(async () => fireEvent.submit(identifier.closest("form")!));
+  expect(screen.queryByRole("textbox", { name: "Identifier" })).toBeNull();
+
+  fireEvent.click(card("STORE").getByRole("button", { name: "Add Location" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Code" }), { target: { value: "s-01" } });
+  await act(async () => fireEvent.submit(screen.getByRole("textbox", { name: "Code" }).closest("form")!));
+  const code = screen.getByRole("textbox", { name: "Code" }) as HTMLInputElement;
+  expect(code.value).toBe("s-01");
+  expect(code.getAttribute("aria-invalid")).toBe("true");
+  expect(card("STORE").queryByText("S-01")).toBeNull();
+  onCreateLocation.mockImplementation(async () => null);
+  await act(async () => fireEvent.submit(code.closest("form")!));
+  expect(screen.queryByRole("textbox", { name: "Code" })).toBeNull();
+  expect(card("STORE").getByText("S-01")).toBeTruthy();
+});
+
+test("a warehouse or location that failed to reach the server keeps its form open with nothing marked", async () => {
+  const offline = async (): Promise<null> => {
+    throw new Error("offline");
+  };
+  render(section({ onCreateWarehouse: vi.fn(offline), onCreateLocation: vi.fn(offline) }));
+  fireEvent.click(screen.getByRole("button", { name: "Add Warehouse" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Identifier" }), { target: { value: "annex" } });
+  await act(async () => fireEvent.submit(screen.getByRole("textbox", { name: "Identifier" }).closest("form")!));
+  expect(screen.getByRole("textbox", { name: "Identifier" }).getAttribute("aria-invalid")).toBeNull();
+  fireEvent.click(card("STORE").getByRole("button", { name: "Add Location" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Code" }), { target: { value: "s-01" } });
+  await act(async () => fireEvent.submit(screen.getByRole("textbox", { name: "Code" }).closest("form")!));
+  expect(screen.getByRole("textbox", { name: "Code" }).getAttribute("aria-invalid")).toBeNull();
+});
+
+test("a location code already listed is taken, without asking the server", async () => {
+  const onCreateLocation = vi.fn(async () => null);
+  render(section({ onCreateLocation }));
+  fireEvent.click(card("WORKSHOP").getByRole("button", { name: "Add Location" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Code" }), { target: { value: "f-01" } });
+  await act(async () => fireEvent.submit(screen.getByRole("textbox", { name: "Code" }).closest("form")!));
+  expect(onCreateLocation).not.toHaveBeenCalled();
+  expect(screen.getByRole("textbox", { name: "Code" }).getAttribute("aria-invalid")).toBe("true");
+});

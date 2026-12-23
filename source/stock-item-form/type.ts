@@ -1,3 +1,4 @@
+import type { ScreenRefusal } from "@sharadox/interface-web-library/screen-action/type";
 import type { StockLocale } from "@sharadox/stock-web-library/stock-words/type";
 import type { StockItem, StockUnit } from "@sharadox/stock-web-library/stock/type";
 
@@ -38,4 +39,11 @@ export interface StockItemFormProperties {
   currency?: string;
   onSubmit: (values: StockItemValues) => void;
   onCancel: () => void;
+  /** The server is answering a Save: the fields wait and Save shows its loader. */
+  pending?: boolean;
+  /** The server's refusal of the last Save: shown on the field it is about, everything typed kept. */
+  refusal?: ScreenRefusal | null;
 }
+
+/** A field of the stock item form a refusal can be about. */
+export type StockItemField = "name" | "sku" | "minimum" | "reference" | "unit-cost";

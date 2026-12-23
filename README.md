@@ -116,7 +116,8 @@ All in the schema given, each with `id` (UUIDv7) and `created_at`, `created_by`,
 | `storage_location_label`                                        | `storage_location_id` (unique), `code` (8 Crockford base32, unique)                                                                             | What the QR label's address ends with                             |
 | `stock_item`                                                    | `name` (1–200), `sku` (1–64, unique on `lower`)                                                                                                 | Exactly one unit table (checked at commit)                        |
 | `stock_item_unit_meter`, `_square_meter`, `_piece`, `_kilogram` | `stock_item_id` (unique)                                                                                                                        | The unit; fixed once history names the item                       |
-| `stock_item_supplier`                                           | `stock_item_id`, `supplier_party_id`, `reference`, `unit_cost_amount`                                                                           | One per supplier; `supplier_party_id` keyed by the application    |
+| `stock_item_supplier`                                           | `stock_item_id`, `supplier_party_id`, `unit_cost_amount`                                                                                        | One per supplier; `supplier_party_id` keyed by the application    |
+| `stock_item_supplier_reference`                                 | `stock_item_supplier_id` (unique), `value` (1–100)                                                                                              | The supplier's own reference, when it has one                     |
 | `stock_item_minimum`                                            | `stock_item_id` (unique), `quantity`                                                                                                            | Under it, the item shows as one to order again                    |
 | `supplier_order`                                                | `supplier_party_id`, `number` (`PO-2027-0001`, unique)                                                                                          | Numbered by the library, per year                                 |
 | `supplier_order_reference`, `supplier_order_expected`           | `supplier_order_id` (unique), `value` / `date`                                                                                                  | The supplier's reference, the day it is expected                  |
@@ -142,7 +143,8 @@ read back as `Money` (`@sharadox/money-web-library`).
 
 - **`stock-migration`** `createStockMigrations(options?)` → `Migration[]` (`0001-stock`; `0002-author-delete`: a
   deleted Application Account's records lose their author, while a placed order's lines and the history still never
-  change); `STOCK_MIGRATION_TABLE` (`stock_migration`);
+  change; `0003-supplier-reference`: a supplier's reference for an item moves to its presence table,
+  `stock_item_supplier_reference`, as it is optional); `STOCK_MIGRATION_TABLE` (`stock_migration`);
   `STOCK_TABLES`; `STOCK_OUTSIDE_REFERENCES` (`warehouse_address.address_id` → `address`,
   `stock_item_supplier.supplier_party_id` and `supplier_order.supplier_party_id` → `party`, each `RESTRICT`). Type
   `StockMigrationOptions`.
@@ -196,7 +198,8 @@ labelCode, address, code, warehouseIdentifier, svg }` (the QR code as SVG, from 
 ### Stock items and levels
 
 - **`stock-item-create`** `createStockItem(database, { name, sku, unit, minimum?, suppliers? }, { currency })` →
-  `StockItem`; suppliers are `{ supplierPartyId, reference, unitCostAmount }`.
+  `StockItem`; suppliers are `{ supplierPartyId, reference?, unitCostAmount }` (an empty reference, null or none means
+  the supplier gives none, read back as `reference: null`).
 - **`stock-item-update`** `updateStockItem(database, { stockItemId, name?, sku?, unit?, minimum?, suppliers? },
 { currency })` (a unit change is refused with `stock-item-in-use` once history names the item).
 - **`stock-item-delete`** `deleteStockItem(database, stockItemId)` (refuses `stock-item-in-use`).
@@ -247,8 +250,10 @@ output, run }` with zod: `stock-item-list`, `-read`, `-create`, `-update`, `-del
 ### Screens
 
 Client components; each action prop returns the interface's `ScreenAnswer` (`null` when done, `{ reason }` when
-refused), shown at once, with a loader until it answers, taken back if refused, and a notification either way. They
-need the interface's `ToastProvider` above them.
+refused), shown at once, with a loader until it answers, taken back if refused, and a notification either way. A
+form (Add, Edit, Move Here, Record Arrival) stays open while the server answers, its button showing the loader: done,
+it closes; refused, it stays as typed, the refusal shown on the field it is about. They need the interface's
+`ToastProvider` above them.
 
 - **`stock-item-section`** `StockItemSection({ locale, items, warehouseName?, locationHref?, suppliers?, currency?,
 onCreate, onUpdate, onDelete?, hideTitle? })`: the Items table (cards on phones) with on hand, reserved, free (Below Minimum), and
@@ -258,7 +263,8 @@ onCreate, onUpdate, onDelete?, hideTitle? })`: the Items table (cards on phones)
   kept; the values then carry `suppliers` as `stock-item-create` and `-update` take them (a supplier chosen without a
   Unit Cost says so under the field, and Save waits for it). An added item shows at once and is known by its SKU, so
   the page's own row takes over from it as soon as the items are read again (never shown twice). **`stock-item-form`**
-  `StockItemForm` (types `StockItemValues`, `StockItemSupplierValues`, `SupplierChoice`).
+  `StockItemForm` (`pending?`, `refusal?`: shown on its field) and `stockItemRefusalField(reason)` (types
+  `StockItemValues`, `StockItemSupplierValues`, `SupplierChoice`, `StockItemField`).
 - **`warehouse-section`** `WarehouseSection({ locale, warehouses, warehouseName?, labelHref?, locationHref?,
 onCreateWarehouse, onDeleteWarehouse?, onCreateLocation, onDeleteLocation?, hideTitle? })`: Add Warehouse, then a
   **`warehouse-card`** `WarehouseCard` per warehouse with its locations, Add Location and Print Labels.
@@ -271,8 +277,11 @@ warehouseName?, suppliers?, currency?, onCreate?, onUpdate?, onPlace, onCancel, 
   item, a quantity and a unit cost, the supplier's known price coming in by itself; Save as Draft or Place Order),
   the new order shown at once with a loader (`onCreate({ supplierPartyId, reference?, lines, place })`), gone if
   refused; Edit changes a draft's lines and reference the same way (`onUpdate({ supplierOrderId, reference, lines
-})`). `stockItems` may carry each item's `suppliers` (their prices).
-- **`arrival-form`** `ArrivalForm({ locale, lines, stockItems, locations, warehouseName?, onSubmit, onCancel })`:
+})`). `stockItems` may carry each item's `suppliers` (their prices). `SupplierOrderForm` takes `pending?` and
+  `refusal?` (a `reference-invalid` shows on the reference); `SupplierOrderCard`'s `onRecordArrival` may answer (a
+  promise of `ScreenAnswer`), keeping its form open until it does.
+- **`arrival-form`** `ArrivalForm({ locale, lines, stockItems, locations, warehouseName?, onSubmit, onCancel, pending?,
+error? })`:
   which line, how much (what it still waits for unless changed), and where, chosen or scanned from the location's QR
   label (`QrCodeScanner`, or the code typed).
 - **`storage-location-card`** `StorageLocationCard({ locale, location, stockItems?, warehouseName?, onTransfer?,

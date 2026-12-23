@@ -5,7 +5,14 @@ import { NumberField } from "@sharadox/interface-web-library/number-field";
 import { Select } from "@sharadox/interface-web-library/select";
 import { TextField } from "@sharadox/interface-web-library/text-field";
 import { REFERENCE_MAXIMUM_LENGTH } from "@sharadox/stock-web-library/stock";
-import { numberLocale, numberWords, STOCK_WORDS, say, unitSuffix } from "@sharadox/stock-web-library/stock-words";
+import {
+  explainStockRefusal,
+  numberLocale,
+  numberWords,
+  STOCK_WORDS,
+  say,
+  unitSuffix,
+} from "@sharadox/stock-web-library/stock-words";
 import styles from "./index.module.scss";
 import type { SupplierOrderFormProperties } from "@sharadox/stock-web-library/supplier-order-form/type";
 
@@ -40,7 +47,11 @@ export function SupplierOrderForm({
   order,
   onSubmit,
   onCancel,
+  pending = false,
+  refusal = null,
 }: SupplierOrderFormProperties) {
+  // Which Save was pressed, so its own button shows the loader.
+  const [placing, setPlacing] = useState(false);
   const [supplierPartyId, setSupplierPartyId] = useState(order?.supplierPartyId ?? "");
   const [reference, setReference] = useState(order?.reference ?? "");
   const [lines, setLines] = useState<LineDraft[]>(
@@ -66,7 +77,8 @@ export function SupplierOrderForm({
     supplierPartyId !== "" &&
     lines.length > 0 &&
     lines.every((line) => line.stockItemId !== "" && line.quantity !== null && line.unitCost !== null);
-  const submit = (place: boolean) =>
+  const submit = (place: boolean) => {
+    setPlacing(place);
     onSubmit(
       {
         supplierPartyId,
@@ -79,6 +91,8 @@ export function SupplierOrderForm({
       },
       place,
     );
+  };
+  const saving = say(STOCK_WORDS.common.saving, locale);
   return (
     <form
       className={styles.form}
@@ -101,6 +115,7 @@ export function SupplierOrderForm({
         value={reference}
         onChange={(event) => setReference(event.target.value)}
         maxLength={REFERENCE_MAXIMUM_LENGTH}
+        {...(refusal?.reason === "reference-invalid" ? { error: explainStockRefusal(refusal, locale) } : {})}
       />
       <ol className={styles.lines}>
         {lines.map((line, index) => {
@@ -168,15 +183,29 @@ export function SupplierOrderForm({
           {say(STOCK_WORDS.common.cancel, locale)}
         </Button>
         {order ? (
-          <Button type="submit" look="primary" disabled={!complete}>
+          <Button type="submit" look="primary" disabled={!complete} pending={pending} pendingLabel={saving}>
             {say(STOCK_WORDS.common.save, locale)}
           </Button>
         ) : (
           <>
-            <Button type="submit" look="secondary" disabled={!complete}>
+            <Button
+              type="submit"
+              look="secondary"
+              disabled={!complete || (pending && placing)}
+              pending={pending && !placing}
+              pendingLabel={saving}
+            >
               {say(STOCK_WORDS.order.saveDraft, locale)}
             </Button>
-            <Button type="button" look="primary" icon="truck" disabled={!complete} onClick={() => submit(true)}>
+            <Button
+              type="button"
+              look="primary"
+              icon="truck"
+              disabled={!complete || (pending && !placing)}
+              pending={pending && placing}
+              pendingLabel={saving}
+              onClick={() => submit(true)}
+            >
               {say(STOCK_WORDS.order.place, locale)}
             </Button>
           </>

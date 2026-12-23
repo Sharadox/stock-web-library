@@ -9,8 +9,8 @@ export type StockUnit = "meter" | "square-meter" | "piece" | "kilogram";
 export interface StockItemSupplier {
   /** The supplier: party-web-library's `party` row. */
   supplierPartyId: string;
-  /** The supplier's own reference for it. */
-  reference: string;
+  /** The supplier's own reference for it, or null when it has none. */
+  reference: string | null;
   /** The price of one unit, before tax. */
   unitCost: Money;
 }

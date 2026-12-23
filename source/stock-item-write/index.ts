@@ -17,6 +17,10 @@ import type { StockItemSupplierInput } from "@sharadox/stock-web-library/stock-i
 /** Whether a text is trimmed and from 1 to `maximum` characters. */
 const fits = (text: string, maximum: number) => text === text.trim() && text.length >= 1 && text.length <= maximum;
 
+/** Whether a supplier's reference is there: an empty one counts as none. */
+const given = (reference: string | null | undefined): reference is string =>
+  typeof reference === "string" && reference !== "";
+
 /**
  * Checks a stock item's name, SKU and unit (each when given), refusing `name-invalid`, `sku-invalid` or
  * `unit-invalid`.
@@ -31,8 +35,9 @@ export function checkStockItem({ name, sku, unit }: { name?: string; sku?: strin
 }
 
 /**
- * Checks suppliers' prices: at most `LINE_MAXIMUM`, each supplier once, a reference of 1–100 characters and an amount
- * from zero. Refuses `lines-invalid`, `reference-invalid` or `amount-invalid`.
+ * Checks suppliers' prices: at most `LINE_MAXIMUM`, each supplier once, a reference of 1–100 trimmed characters (an
+ * empty one, null or none counts as no reference) and an amount from zero. Refuses `lines-invalid`,
+ * `reference-invalid` or `amount-invalid`.
  *
  * @example
  * checkSuppliers([{ supplierPartyId, reference: "L-204", unitCostAmount: 1250 }]);
@@ -41,7 +46,7 @@ export function checkSuppliers(suppliers: readonly StockItemSupplierInput[]): vo
   const parties = new Set(suppliers.map(({ supplierPartyId }) => supplierPartyId));
   if (suppliers.length > LINE_MAXIMUM || parties.size !== suppliers.length) throw new StockRefusal("lines-invalid");
   for (const { reference, unitCostAmount } of suppliers) {
-    if (!fits(reference, REFERENCE_MAXIMUM_LENGTH)) throw new StockRefusal("reference-invalid");
+    if (given(reference) && !fits(reference, REFERENCE_MAXIMUM_LENGTH)) throw new StockRefusal("reference-invalid");
     checkAmount(unitCostAmount);
   }
 }
@@ -59,7 +64,8 @@ export async function writeStockUnit(transaction: Kysely<StockDatabase>, stockIt
 }
 
 /**
- * Puts a stock item's suppliers' prices to exactly `suppliers` (inside the caller's transaction).
+ * Puts a stock item's suppliers' prices to exactly `suppliers` (inside the caller's transaction), each reference in
+ * its presence table when there is one.
  *
  * @example
  * await writeSuppliers(transaction, stockItemId, [{ supplierPartyId, reference: "L-204", unitCostAmount: 1250 }]);
@@ -71,17 +77,22 @@ export async function writeSuppliers(
 ) {
   await transaction.deleteFrom("stock_item_supplier").where("stock_item_id", "=", stockItemId).execute();
   if (suppliers.length === 0) return;
-  await transaction
+  const rows = await transaction
     .insertInto("stock_item_supplier")
     .values(
-      suppliers.map(({ supplierPartyId, reference, unitCostAmount }) => ({
+      suppliers.map(({ supplierPartyId, unitCostAmount }) => ({
         stock_item_id: stockItemId,
         supplier_party_id: supplierPartyId,
-        supplier_reference: reference,
         unit_cost_amount: unitCostAmount,
       })),
     )
+    .returning(["id", "supplier_party_id"])
     .execute();
+  const ids = new Map(rows.map((row) => [row.supplier_party_id, row.id]));
+  const references = suppliers.flatMap(({ supplierPartyId, reference }) =>
+    given(reference) ? [{ stock_item_supplier_id: ids.get(supplierPartyId)!, value: reference }] : [],
+  );
+  if (references.length > 0) await transaction.insertInto("stock_item_supplier_reference").values(references).execute();
 }
 
 /**

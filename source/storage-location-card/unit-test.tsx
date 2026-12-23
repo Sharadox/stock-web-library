@@ -109,8 +109,14 @@ test("takes a refused move back, refuses an unfinished one, and cancels", async 
   choose(dialog, "Item", "Foam · FOA");
   choose(dialog, "From", "workshop · F-09 · 3 pieces");
   await act(async () => fireEvent.click(dialog.getByRole("button", { name: "Move Here" })));
-  expect(await screen.findByText("There isn't that much there.")).toBeTruthy();
+  expect((await screen.findAllByText("There isn't that much there.")).length).toBeGreaterThan(0);
   expect(screen.queryByText("Foam")).toBeNull();
+  // Refused: the form stays open as chosen, the refusal on the quantity.
+  expect(dialog.getByRole("combobox", { name: "Item" }).textContent).toContain("Foam · FOA");
+  const quantity = dialog.getByRole("spinbutton", { name: "Quantity" }) as HTMLInputElement;
+  expect(quantity.value).toBe("3.000");
+  expect(quantity.getAttribute("aria-invalid")).toBe("true");
+  fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
   fireEvent.click(screen.getAllByRole("button", { name: "Move Here" })[0]!);
   fireEvent.click(
     within(screen.getByRole("dialog", { name: "Move Here · F-03" })).getByRole("button", { name: "Cancel" }),
@@ -129,4 +135,21 @@ test("says when nothing is here or elsewhere, and has no Move Here without a tra
   cleanup();
   render(card({ stockItems: undefined }));
   expect(screen.queryByRole("button", { name: "Move Here" })).toBeNull();
+});
+
+test("a refused move not about the quantity, or one that failed, keeps the form open with nothing marked", async () => {
+  const onTransfer = vi.fn(async (): Promise<{ reason: string } | null> => ({ reason: "storage-location-missing" }));
+  render(card({ onTransfer }));
+  fireEvent.click(screen.getAllByRole("button", { name: "Move Here" })[0]!);
+  const dialog = within(screen.getByRole("dialog", { name: "Move Here · F-03" }));
+  choose(dialog, "Item", "Foam · FOA");
+  choose(dialog, "From", "Workshop · F-09 · 3 pieces");
+  await act(async () => fireEvent.click(dialog.getByRole("button", { name: "Move Here" })));
+  expect(dialog.getByRole("spinbutton", { name: "Quantity" }).getAttribute("aria-invalid")).toBeNull();
+  onTransfer.mockImplementation(async () => {
+    throw new Error("offline");
+  });
+  await act(async () => fireEvent.click(dialog.getByRole("button", { name: "Move Here" })));
+  expect(dialog.getByRole("spinbutton", { name: "Quantity" }).getAttribute("aria-invalid")).toBeNull();
+  expect(dialog.getByRole("combobox", { name: "Item" }).textContent).toContain("Foam · FOA");
 });

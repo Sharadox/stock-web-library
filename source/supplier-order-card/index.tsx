@@ -7,6 +7,7 @@ import { Dialog } from "@sharadox/interface-web-library/dialog";
 import { StatusBadge } from "@sharadox/interface-web-library/status-badge";
 import { ArrivalForm } from "@sharadox/stock-web-library/arrival-form";
 import {
+  explainStockRefusal,
   formatQuantity,
   lineStateWords,
   numberLocale,
@@ -15,6 +16,7 @@ import {
   say,
 } from "@sharadox/stock-web-library/stock-words";
 import styles from "./index.module.scss";
+import type { ArrivalValues } from "@sharadox/stock-web-library/arrival-form/type";
 import type { StatusTone } from "@sharadox/interface-web-library/status-badge/type";
 import type { SupplierOrderCardProperties } from "@sharadox/stock-web-library/supplier-order-card/type";
 import type { SupplierOrderLineState, SupplierOrderState } from "@sharadox/stock-web-library/stock/type";
@@ -29,6 +31,8 @@ const TONE: Record<SupplierOrderState | SupplierOrderLineState, StatusTone> = {
   canceled: "neutral",
 };
 
+/** The refusals of an arrival about its quantity, shown on its field. */
+const QUANTITY_REFUSALS = ["arrival-too-much", "quantity-invalid"];
 /**
  * One supplier order's card: its number, supplier, state, expected day, lines (each with what arrived of it) and
  * total, with the actions its state allows: Edit and Place Order (a draft), Record Arrival (placed, partly arrived), and
@@ -51,6 +55,17 @@ export function SupplierOrderCard({
   onRecordArrival,
 }: SupplierOrderCardProperties) {
   const [dialog, setDialog] = useState<"arrival" | "cancel" | null>(null);
+  // The server answering Record, and its refusal's words on the quantity.
+  const [recording, setRecording] = useState(false);
+  const [arrivalError, setArrivalError] = useState<string | null>(null);
+  const record = async (arrival: ArrivalValues) => {
+    setArrivalError(null);
+    setRecording(true);
+    const answer = await onRecordArrival!(arrival);
+    setRecording(false);
+    if (!answer) setDialog(null);
+    else if (QUANTITY_REFUSALS.includes(answer.reason)) setArrivalError(explainStockRefusal(answer, locale));
+  };
   const item = (stockItemId: string) => stockItems.find(({ id }) => id === stockItemId);
   const { state } = order;
   const canPlace = onPlace && state === "draft";
@@ -112,7 +127,15 @@ export function SupplierOrderCard({
               </Button>
             )}
             {canArrive && (
-              <Button look="primary" icon="package" disabled={pending} onClick={() => setDialog("arrival")}>
+              <Button
+                look="primary"
+                icon="package"
+                disabled={pending}
+                onClick={() => {
+                  setArrivalError(null);
+                  setDialog("arrival");
+                }}
+              >
                 {say(STOCK_WORDS.order.recordArrival, locale)}
               </Button>
             )}
@@ -137,11 +160,10 @@ export function SupplierOrderCard({
             stockItems={stockItems}
             locations={locations}
             warehouseName={warehouseName}
+            pending={recording}
+            error={arrivalError}
             onCancel={() => setDialog(null)}
-            onSubmit={(arrival) => {
-              setDialog(null);
-              onRecordArrival!(arrival);
-            }}
+            onSubmit={(arrival) => void record(arrival)}
           />
         )}
       </Dialog>

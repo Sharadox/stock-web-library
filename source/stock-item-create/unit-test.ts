@@ -59,6 +59,39 @@ test("adds a stock item with its unit, minimum and suppliers' prices, cheapest f
     expect((await createStockItem(memory.database, { name: unit, sku: `U-${unit}`, unit }, EUR)).unit).toBe(unit);
 });
 
+test("takes an empty or missing supplier's reference as none, and keeps a reference given", async () => {
+  const velvet = await createStockItem(
+    memory.database,
+    {
+      name: "Velvet, Blue",
+      sku: "VEL-BLU",
+      unit: "meter",
+      suppliers: [
+        { supplierPartyId: SUPPLIER, reference: "", unitCostAmount: 2450 },
+        { supplierPartyId: OTHER, reference: null, unitCostAmount: 2500 },
+      ],
+    },
+    EUR,
+  );
+  expect(velvet.suppliers.map(({ reference }) => reference)).toEqual([null, null]);
+  const named = await updateStockItem(
+    memory.database,
+    { stockItemId: velvet.id, suppliers: [{ supplierPartyId: SUPPLIER, reference: "VL-2231", unitCostAmount: 2450 }] },
+    EUR,
+  );
+  expect(named.suppliers).toEqual([
+    { supplierPartyId: SUPPLIER, reference: "VL-2231", unitCost: { amount: 2450, currency: "EUR" } },
+  ]);
+  const unnamed = await updateStockItem(
+    memory.database,
+    { stockItemId: velvet.id, suppliers: [{ supplierPartyId: SUPPLIER, unitCostAmount: 2400 }] },
+    EUR,
+  );
+  expect(unnamed.suppliers).toEqual([
+    { supplierPartyId: SUPPLIER, reference: null, unitCost: { amount: 2400, currency: "EUR" } },
+  ]);
+});
+
 test("refuses names, SKUs, units, suppliers and minimums that aren't right", async () => {
   const base = { name: "Rail", sku: "RAIL-1", unit: "piece" as const };
   await expect(createStockItem(memory.database, { ...base, name: " Rail" }, EUR)).rejects.toThrow("name-invalid");
@@ -73,7 +106,10 @@ test("refuses names, SKUs, units, suppliers and minimums that aren't right", asy
     "lines-invalid",
   );
   await expect(
-    createStockItem(memory.database, { ...base, suppliers: [{ ...supplier, reference: "" }] }, EUR),
+    createStockItem(memory.database, { ...base, suppliers: [{ ...supplier, reference: " R" }] }, EUR),
+  ).rejects.toThrow("reference-invalid");
+  await expect(
+    createStockItem(memory.database, { ...base, suppliers: [{ ...supplier, reference: "R".repeat(101) }] }, EUR),
   ).rejects.toThrow("reference-invalid");
   await expect(
     createStockItem(memory.database, { ...base, suppliers: [{ ...supplier, unitCostAmount: -1 }] }, EUR),
@@ -112,7 +148,7 @@ test("changes a stock item, its unit only while nothing names it, and deletes an
   await expect(
     updateStockItem(
       memory.database,
-      { stockItemId: item.id, suppliers: [{ supplierPartyId: SUPPLIER, reference: "", unitCostAmount: 1 }] },
+      { stockItemId: item.id, suppliers: [{ supplierPartyId: SUPPLIER, reference: "W1 ", unitCostAmount: 1 }] },
       EUR,
     ),
   ).rejects.toThrow("reference-invalid");

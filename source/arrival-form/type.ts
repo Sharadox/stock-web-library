@@ -34,4 +34,8 @@ export interface ArrivalFormProperties {
   warehouseName?: (identifier: string) => string;
   onSubmit: (values: ArrivalValues) => void;
   onCancel: () => void;
+  /** The server is answering Record: the fields wait and Record shows its loader. */
+  pending?: boolean;
+  /** The server's refusal of the last Record, about the quantity: shown on its field, everything chosen kept. */
+  error?: string | null;
 }

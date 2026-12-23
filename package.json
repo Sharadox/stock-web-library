@@ -1,6 +1,6 @@
 {
   "name": "@sharadox/stock-web-library",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "description": "Stock for web applications: a catalogue of stock items, suppliers' prices, warehouses and storage locations, supplier orders, arrivals, stock movements and reservations.",
   "private": false,
   "license": "SEE LICENSE IN LICENSE.md",

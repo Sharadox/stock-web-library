@@ -15,6 +15,7 @@ import type { ArrivalValues } from "@sharadox/stock-web-library/arrival-form/typ
 import type { SupplierOrder, SupplierOrderLineState } from "@sharadox/stock-web-library/stock/type";
 import type { SupplierOrderSectionProperties } from "@sharadox/stock-web-library/supplier-order-section/type";
 import type { SupplierOrderValues } from "@sharadox/stock-web-library/supplier-order-form/type";
+import type { ScreenAnswer, ScreenRefusal } from "@sharadox/interface-web-library/screen-action/type";
 
 type Shown = Omit<SupplierOrderSectionProperties, "orders"> & { orders: readonly SupplierOrder[] | undefined };
 
@@ -104,8 +105,13 @@ function SectionView({
   // Changes shown at once, by order id, with a loader until the server answers.
   const [shown, setShown] = useState<Record<string, { order: SupplierOrder; pending: boolean }>>({});
 
-  const change = async (order: SupplierOrder, changed: SupplierOrder, action: () => Promise<boolean>) => {
-    setShown((current) => ({ ...current, [order.id]: { order: changed, pending: true } }));
+  const change = async (
+    order: SupplierOrder,
+    changed: SupplierOrder,
+    action: () => Promise<boolean>,
+    whilePending: SupplierOrder = changed,
+  ): Promise<boolean> => {
+    setShown((current) => ({ ...current, [order.id]: { order: whilePending, pending: true } }));
     const done = await action();
     setShown((current) => {
       const next = { ...current };
@@ -113,6 +119,7 @@ function SectionView({
       else delete next[order.id];
       return next;
     });
+    return done;
   };
 
   // New orders shown at once (a loader on each until the server answers), until the page reads the orders again.
@@ -126,8 +133,31 @@ function SectionView({
   const [editing, setEditing] = useState<string | null>(null);
   const [count, setCount] = useState(0);
 
-  const create = async (values: SupplierOrderValues, place: boolean) => {
-    setEditing(null);
+  // The server answering the form's Save, and its refusal of the last one (shown on its field, the form kept open).
+  const [saving, setSaving] = useState(false);
+  const [refusal, setRefusal] = useState<ScreenRefusal | null>(null);
+  const open = (id: string | null) => {
+    setRefusal(null);
+    setEditing(id);
+  };
+  /** Runs the form's Save with the form open and waiting: done, it closes; refused, it stays as typed. */
+  const saveFrom = async (
+    save: (send: (action: () => Promise<ScreenAnswer>) => () => Promise<ScreenAnswer>) => Promise<boolean>,
+  ) => {
+    let answer = null as ScreenAnswer;
+    setRefusal(null);
+    setSaving(true);
+    const done = await save((action) => async () => (answer = await action()));
+    setSaving(false);
+    if (done) setEditing(null);
+    else setRefusal(answer);
+  };
+
+  const create = async (
+    values: SupplierOrderValues,
+    place: boolean,
+    send: (action: () => Promise<ScreenAnswer>) => () => Promise<ScreenAnswer>,
+  ) => {
     const id = `new-${count}`;
     setCount(count + 1);
     const order = typedOrder(id, values, {
@@ -137,13 +167,14 @@ function SectionView({
     });
     setAdded((current) => [...current, { order, pending: true }]);
     const done = await run(
-      () =>
+      send(() =>
         onCreate!({
           supplierPartyId: values.supplierPartyId,
           ...(values.reference ? { reference: values.reference } : {}),
           lines: values.lines,
           place,
         }),
+      ),
       say(place ? STOCK_WORDS.order.placed : STOCK_WORDS.order.draftSaved, locale),
     );
     setAdded((current) =>
@@ -151,19 +182,28 @@ function SectionView({
         ? current.map((entry) => (entry.order.id === id ? { order, pending: false } : entry))
         : current.filter((entry) => entry.order.id !== id),
     );
+    return done;
   };
 
   const all = [...(orders ?? []).map((order) => shown[order.id] ?? { order, pending: false }), ...added];
   const editedOrder = editing ? all.find(({ order }) => order.id === editing)?.order : undefined;
-  const update = (order: SupplierOrder, values: SupplierOrderValues) => {
-    setEditing(null);
+  const update = async (
+    order: SupplierOrder,
+    values: SupplierOrderValues,
+    send: (action: () => Promise<ScreenAnswer>) => () => Promise<ScreenAnswer>,
+  ) => {
     const changed = {
       ...typedOrder(order.id, values, { state: "draft", number: order.number, currency }),
       createdAt: order.createdAt,
     };
-    void change(order, changed, () =>
-      run(() => onUpdate!({ supplierOrderId: order.id, reference: values.reference || null, lines: values.lines })),
-    );
+    let done = false;
+    await change(order, changed, async () => {
+      done = await run(
+        send(() => onUpdate!({ supplierOrderId: order.id, reference: values.reference || null, lines: values.lines })),
+      );
+      return done;
+    });
+    return done;
   };
   const list = (states: readonly string[]) => {
     const inGroup = all.filter(({ order }) => states.includes(order.state));
@@ -185,7 +225,7 @@ function SectionView({
             order={order}
             pending={pending}
             {...card}
-            {...(onUpdate ? { onEdit: () => setEditing(order.id) } : {})}
+            {...(onUpdate ? { onEdit: () => open(order.id) } : {})}
             onPlace={() =>
               void change(order, { ...order, state: "placed" }, () =>
                 run(() => onPlace(order.id), say(STOCK_WORDS.order.placed, locale)),
@@ -196,11 +236,22 @@ function SectionView({
                 run(() => onCancel(order.id), say(STOCK_WORDS.order.canceledDone, locale)),
               )
             }
-            onRecordArrival={(arrival) =>
-              void change(order, arrive(order, arrival), () =>
-                run(() => onRecordArrival(arrival), say(STOCK_WORDS.order.arrivalRecorded, locale)),
-              )
-            }
+            onRecordArrival={async (arrival) => {
+              let answer = null as ScreenAnswer;
+              const arrived = arrive(order, arrival);
+              // While the server answers, the order keeps its state (and its tab), so its open form stays.
+              const done = await change(
+                order,
+                arrived,
+                () =>
+                  run(
+                    async () => (answer = await onRecordArrival(arrival)),
+                    say(STOCK_WORDS.order.arrivalRecorded, locale),
+                  ),
+                { ...arrived, state: order.state },
+              );
+              return done ? null : (answer ?? FAILED);
+            }}
           />
         ))}
       </div>
@@ -213,7 +264,7 @@ function SectionView({
       {...(creating
         ? {
             action: (
-              <Button look="secondary" icon="plus" disabled={orders === undefined} onClick={() => setEditing("")}>
+              <Button look="secondary" icon="plus" disabled={orders === undefined} onClick={() => open("")}>
                 {say(STOCK_WORDS.order.newOrder, locale)}
               </Button>
             ),
@@ -238,7 +289,11 @@ function SectionView({
             stockItems={card.stockItems}
             currency={currency}
             {...(editedOrder ? { order: editedOrder } : {})}
-            onSubmit={(values, place) => (editedOrder ? update(editedOrder, values) : void create(values, place))}
+            pending={saving}
+            refusal={refusal}
+            onSubmit={(values, place) =>
+              void saveFrom((send) => (editedOrder ? update(editedOrder, values, send) : create(values, place, send)))
+            }
             onCancel={() => setEditing(null)}
           />
         )}
@@ -267,6 +322,8 @@ function LoadedSection({ orders, ...properties }: SupplierOrderSectionProperties
   return <SectionView {...properties} orders={orders instanceof Promise ? use(orders) : orders} />;
 }
 
+/** What a Record answers that failed without a refusal (offline, a crash): the form stays, nothing marked. */
+const FAILED = { reason: "failed" };
 /**
  * The stock's Supplier Orders, in tabs by state (Drafts, Arriving, Arrived, Canceled; Arriving first), one card per
  * order with Place Order, Record Arrival (the line, how much, and the location, chosen or scanned) and Cancel Order;

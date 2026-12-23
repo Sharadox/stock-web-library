@@ -23,6 +23,7 @@ export const STOCK_WORDS = {
     deleted: { en: "Deleted.", pt: "Eliminado." },
     failed: { en: "That didn't work. Please try again.", pt: "Não resultou. Tente novamente." },
     loading: { en: "Loading…", pt: "A carregar…" },
+    saving: { en: "Saving…", pt: "A guardar…" },
     actions: { en: "Actions", pt: "Ações" },
     sortBy: { en: "Sort By", pt: "Ordenar por" },
     ascending: { en: "Ascending", pt: "Ascendente" },
