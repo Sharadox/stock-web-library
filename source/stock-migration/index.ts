@@ -21,6 +21,7 @@ export const STOCK_TABLES = [
   "stock_item_unit_piece",
   "stock_item_unit_kilogram",
   "stock_item_supplier",
+  "stock_item_supplier_reference",
   "stock_item_minimum",
   "supplier_order",
   "supplier_order_reference",
@@ -385,6 +386,20 @@ function authorDeleteMigration(schema: string): string {
 }
 
 /**
+ * 0003: a supplier's reference for a stock item is optional (not every supplier gives one), so it moves out of
+ * `stock_item_supplier` into its presence table, `stock_item_supplier_reference`, a row only when there is one; every
+ * reference already written moves with it.
+ */
+function supplierReferenceMigration(): string {
+  return `
+      ${mark("stock_item_supplier_reference", "stock_item_supplier", `,\n        ${typed("value", 100)}`)}
+      insert into stock_item_supplier_reference (stock_item_supplier_id, value)
+        select id, supplier_reference from stock_item_supplier;
+      alter table stock_item_supplier drop column supplier_reference;
+`;
+}
+
+/**
  * stock-web-library's migrations, forward only, for `migrate` (or `migrateStock`, which runs them in the right
  * schema): the stock's tables and the `stock_level` view in `schema` (`platform` unless told), with the audit columns
  * referencing `actorTable` (`account.application_account`) and the actor setting `<schema>.actor`. The same options
@@ -402,5 +417,6 @@ export function createStockMigrations({
   return [
     { name: "0001-stock", sql: stockMigration(schema, actorTable) },
     { name: "0002-author-delete", sql: authorDeleteMigration(schema) },
+    { name: "0003-supplier-reference", sql: supplierReferenceMigration() },
   ];
 }

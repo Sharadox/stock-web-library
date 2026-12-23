@@ -1,3 +1,4 @@
+import type { ScreenRefusal } from "@sharadox/interface-web-library/screen-action/type";
 import type { StockItemName } from "@sharadox/stock-web-library/arrival-form/type";
 import type { SupplierChoice } from "@sharadox/stock-web-library/stock-item-form/type";
 import type { StockLocale } from "@sharadox/stock-web-library/stock-words/type";
@@ -32,4 +33,8 @@ export interface SupplierOrderFormProperties {
   /** Save as Draft (`place` false) or Place Order (`place` true; a new order only); Save for a draft edited. */
   onSubmit: (values: SupplierOrderValues, place: boolean) => void;
   onCancel: () => void;
+  /** The server is answering a Save: the buttons wait, the one pressed showing its loader. */
+  pending?: boolean;
+  /** The server's refusal of the last Save: a reference's shows on its field, everything typed kept. */
+  refusal?: ScreenRefusal | null;
 }

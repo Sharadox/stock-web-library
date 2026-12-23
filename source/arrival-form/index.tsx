@@ -35,6 +35,8 @@ export function ArrivalForm({
   warehouseName = (identifier) => identifier,
   onSubmit,
   onCancel,
+  pending = false,
+  error = null,
 }: ArrivalFormProperties) {
   const open = lines.filter((line) => waiting(line) > 0);
   const [lineId, setLineId] = useState(open[0]?.id ?? "");
@@ -81,6 +83,8 @@ export function ArrivalForm({
           max={waiting(line)}
           decimals={3}
           suffix={item && unitSuffix(item.unit)}
+          disabled={pending}
+          error={error}
         />
         <Select
           label={say(STOCK_WORDS.arrival.location, locale)}
@@ -117,7 +121,14 @@ export function ArrivalForm({
         <Button type="button" look="plain" onClick={onCancel}>
           {say(STOCK_WORDS.common.cancel, locale)}
         </Button>
-        <Button type="submit" form={formId} look="primary" disabled={quantity === null || !locationId}>
+        <Button
+          type="submit"
+          form={formId}
+          look="primary"
+          disabled={quantity === null || !locationId}
+          pending={pending}
+          pendingLabel={say(STOCK_WORDS.common.saving, locale)}
+        >
           {say(STOCK_WORDS.arrival.record, locale)}
         </Button>
       </div>

@@ -145,8 +145,12 @@ test("records an arrival at once, adding up to arrived, and takes a refused one 
   fireEvent.click(again.getByRole("combobox", { name: "Put In" }));
   fireEvent.click(again.getByRole("option", { name: "workshop · F-01" }));
   await act(async () => fireEvent.click(again.getByRole("button", { name: "Record" })));
-  expect(await screen.findByText("That's more than the line still waits for.")).toBeTruthy();
+  expect((await screen.findAllByText("That's more than the line still waits for.")).length).toBeGreaterThan(0);
   expect(card("PO-2026-0002").getByText("Placed")).toBeTruthy();
+  // Refused: the form stays open as chosen, the refusal on the quantity.
+  expect(again.getByRole("combobox", { name: "What Arrived" }).textContent).toContain("Foam");
+  expect(again.getByRole("spinbutton", { name: "Quantity" }).getAttribute("aria-invalid")).toBe("true");
+  fireEvent.click(again.getByRole("button", { name: "Cancel" }));
   fireEvent.click(card("PO-2026-0002").getByRole("button", { name: "Record Arrival" }));
   fireEvent.click(
     within(screen.getByRole("dialog", { name: "Record an Arrival · PO-2026-0002" })).getByRole("button", {
@@ -257,6 +261,10 @@ test("a refused new order goes, the form closes on Cancel, and a draft's lines a
   type(form.getByRole("spinbutton", { name: "Custo Unitário · Linha 1" }), "1");
   await act(async () => fireEvent.click(form.getByRole("button", { name: "Guardar como Rascunho" })));
   expect(onCreate).toHaveBeenCalled();
+  // Refused: the form stays open as typed (the notification says why), and the order shown at once goes.
+  expect((form.getByRole("spinbutton", { name: "Quantidade · Linha 1" }) as HTMLInputElement).value).toBe("1,000");
+  expect(form.getByRole("combobox", { name: "Fornecedor" }).textContent).toContain("Têxteis Lda");
+  fireEvent.click(form.getByRole("button", { name: "Cancelar" }));
   tab(/Rascunhos/);
   expect(screen.queryByRole("heading", { name: "Nova Encomenda" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Nova Encomenda a Fornecedor" }));
@@ -308,4 +316,41 @@ test("has no New Supplier Order or Edit without their actions", () => {
   expect(screen.queryByRole("button", { name: "New Supplier Order" })).toBeNull();
   tab(/Drafts/);
   expect(card("PO-2026-0001").queryByRole("button", { name: "Edit" })).toBeNull();
+});
+
+test("a refused edit keeps its form open as typed, the reference's refusal on its field, until it is saved", async () => {
+  const onUpdate = vi.fn(async () => ({ reason: "reference-invalid" }) as { reason: string } | null);
+  render(section({ onUpdate }));
+  tab(/Drafts/);
+  fireEvent.click(card("PO-2026-0001").getByRole("button", { name: "Edit" }));
+  const edit = within(screen.getByRole("dialog", { name: "Edit Order · PO-2026-0001" }));
+  fireEvent.change(edit.getByRole("textbox", { name: "Supplier's Reference" }), { target: { value: "R-9" } });
+  type(edit.getByRole("spinbutton", { name: "Quantity · Line 1" }), "12");
+  await act(async () => fireEvent.click(edit.getByRole("button", { name: "Save" })));
+  const reference = edit.getByRole("textbox", { name: "Supplier's Reference" }) as HTMLInputElement;
+  expect(reference.value).toBe("R-9");
+  expect(reference.getAttribute("aria-invalid")).toBe("true");
+  expect((edit.getByRole("spinbutton", { name: "Quantity · Line 1" }) as HTMLInputElement).value).toBe("12.000");
+  expect(card("PO-2026-0001").getByText("10 m · €12.50")).toBeTruthy();
+  onUpdate.mockImplementation(async () => null);
+  await act(async () => fireEvent.click(edit.getByRole("button", { name: "Save" })));
+  expect(screen.queryByRole("textbox", { name: "Supplier's Reference" })).toBeNull();
+  expect(card("PO-2026-0001").getByText("12 m · €12.50")).toBeTruthy();
+});
+
+test("an arrival refused for something else, or that failed, keeps its form open with nothing marked", async () => {
+  const onRecordArrival = vi.fn(async (): Promise<{ reason: string } | null> => ({ reason: "supplier-order-missing" }));
+  render(section({ onRecordArrival }));
+  fireEvent.click(card("PO-2026-0003").getByRole("button", { name: "Record Arrival" }));
+  const dialog = within(screen.getByRole("dialog", { name: "Record an Arrival · PO-2026-0003" }));
+  fireEvent.click(dialog.getByRole("combobox", { name: "Put In" }));
+  fireEvent.click(dialog.getByRole("option", { name: "workshop · F-01" }));
+  await act(async () => fireEvent.click(dialog.getByRole("button", { name: "Record" })));
+  expect(dialog.getByRole("spinbutton", { name: "Quantity" }).getAttribute("aria-invalid")).toBeNull();
+  onRecordArrival.mockImplementation(async () => {
+    throw new Error("offline");
+  });
+  await act(async () => fireEvent.click(dialog.getByRole("button", { name: "Record" })));
+  expect(dialog.getByRole("spinbutton", { name: "Quantity" }).getAttribute("aria-invalid")).toBeNull();
+  expect(screen.getByRole("dialog", { name: "Record an Arrival · PO-2026-0003" })).toBeTruthy();
 });

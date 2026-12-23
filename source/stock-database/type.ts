@@ -57,8 +57,13 @@ export interface StockItemSupplierTable extends Row {
   stock_item_id: string;
   /** party-web-library's `party` row, named by id only. */
   supplier_party_id: string;
-  supplier_reference: string;
   unit_cost_amount: AmountColumn;
+}
+
+/** A supplier's own reference for a stock item, when it has one (a presence table). */
+export interface StockItemSupplierReferenceTable extends Row {
+  stock_item_supplier_id: string;
+  value: string;
 }
 
 export interface StockItemMinimumTable extends Row {
@@ -154,6 +159,7 @@ export interface StockDatabase {
   stock_item_unit_piece: StockItemMark;
   stock_item_unit_kilogram: StockItemMark;
   stock_item_supplier: StockItemSupplierTable;
+  stock_item_supplier_reference: StockItemSupplierReferenceTable;
   stock_item_minimum: StockItemMinimumTable;
   supplier_order: SupplierOrderTable;
   supplier_order_reference: SupplierOrderReferenceTable;

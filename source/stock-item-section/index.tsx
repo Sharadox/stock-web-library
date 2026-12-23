@@ -20,6 +20,7 @@ import {
 } from "@sharadox/stock-web-library/stock-words";
 import styles from "./index.module.scss";
 import type { StockItemValues } from "@sharadox/stock-web-library/stock-item-form/type";
+import type { ScreenAnswer, ScreenRefusal } from "@sharadox/interface-web-library/screen-action/type";
 import type { StockItemSectionProperties } from "@sharadox/stock-web-library/stock-item-section/type";
 import type { StockItem } from "@sharadox/stock-web-library/stock/type";
 import type { DataTableSort } from "@sharadox/interface-web-library/data-table/type";
@@ -47,7 +48,7 @@ const skuKey = (item: StockItem) => item.sku.toLowerCase();
 const shownSuppliers = (item: StockItem, values: StockItemValues, currency: string) =>
   values.suppliers?.map(({ supplierPartyId, reference, unitCostAmount }) => ({
     supplierPartyId,
-    reference,
+    reference: reference || null,
     unitCost: { amount: unitCostAmount, currency },
   })) ?? item.suppliers;
 
@@ -78,26 +79,49 @@ function SectionView({
   const [edited, setEdited] = useState<Record<string, StockItem>>({});
   // The form open: "" to add, an item's id to edit it, null for none.
   const [editing, setEditing] = useState<string | null>(null);
+  // The server answering the form's Save, and its refusal of the last one (shown on its field, the form kept open).
+  const [saving, setSaving] = useState(false);
+  const [refusal, setRefusal] = useState<ScreenRefusal | null>(null);
   const editedItem = editing ? list.items.find(({ item }) => item.id === editing)?.item : undefined;
+  const open = (id: string | null) => {
+    setRefusal(null);
+    setEditing(id);
+  };
 
+  /**
+   * Shows the change at once and keeps the form open, waiting, until the server answers: done, it closes; refused,
+   * the change goes back and the form stays as typed, the refusal on its field.
+   */
   const save = async (values: StockItemValues) => {
     const item = editedItem;
-    setEditing(null);
-    if (!item) {
-      await list.add(draft(values), () => run(() => onCreate(values), say(STOCK_WORDS.common.added, locale)));
-      return;
+    let answer = null as ScreenAnswer;
+    const send = (action: () => Promise<ScreenAnswer>) => async () => (answer = await action());
+    setRefusal(null);
+    setSaving(true);
+    let done: boolean;
+    if (!item)
+      done = await list.add(draft(values), () =>
+        run(
+          send(() => onCreate(values)),
+          say(STOCK_WORDS.common.added, locale),
+        ),
+      );
+    else {
+      setEdited((shown) => ({
+        ...shown,
+        [item.id]: { ...item, ...values, suppliers: shownSuppliers(item, values, currency) },
+      }));
+      done = await run(send(() => onUpdate({ ...values, stockItemId: item.id })));
+      if (!done)
+        setEdited((shown) => {
+          const back = { ...shown };
+          delete back[item.id];
+          return back;
+        });
     }
-    setEdited((shown) => ({
-      ...shown,
-      [item.id]: { ...item, ...values, suppliers: shownSuppliers(item, values, currency) },
-    }));
-    const done = await run(() => onUpdate({ ...values, stockItemId: item.id }));
-    if (!done)
-      setEdited((shown) => {
-        const back = { ...shown };
-        delete back[item.id];
-        return back;
-      });
+    setSaving(false);
+    if (done) setEditing(null);
+    else setRefusal(answer);
   };
 
   const quantity = (item: StockItem, value: number) => formatQuantity(value, item.unit, locale);
@@ -117,7 +141,7 @@ function SectionView({
     <Card
       title={hideTitle ? undefined : say(STOCK_WORDS.item.items, locale)}
       action={
-        <Button look="secondary" icon="plus" disabled={items === undefined} onClick={() => setEditing("")}>
+        <Button look="secondary" icon="plus" disabled={items === undefined} onClick={() => open("")}>
           {say(STOCK_WORDS.item.add, locale)}
         </Button>
       }
@@ -195,7 +219,7 @@ function SectionView({
                 label: say(STOCK_WORDS.common.edit, locale),
                 icon: "pencil",
                 disabled: waiting(item),
-                onSelect: () => setEditing(item.id),
+                onSelect: () => open(item.id),
               },
               ...(onDelete
                 ? [
@@ -236,6 +260,8 @@ function SectionView({
             locale={locale}
             item={editedItem && (edited[editedItem.id] ?? editedItem)}
             {...(suppliers ? { suppliers, currency } : {})}
+            pending={saving}
+            refusal={refusal}
             onSubmit={(values) => void save(values)}
             onCancel={() => setEditing(null)}
           />

@@ -11,6 +11,7 @@ import { explainStockRefusal, STOCK_WORDS, say } from "@sharadox/stock-web-libra
 import { WarehouseCard } from "@sharadox/stock-web-library/warehouse-card";
 import styles from "./index.module.scss";
 import type { Warehouse } from "@sharadox/stock-web-library/stock/type";
+import type { ScreenAnswer } from "@sharadox/interface-web-library/screen-action/type";
 import type { WarehouseSectionProperties } from "@sharadox/stock-web-library/warehouse-section/type";
 
 type Shown = Omit<WarehouseSectionProperties, "warehouses"> & { warehouses: readonly Warehouse[] | undefined };
@@ -28,17 +29,19 @@ function SectionView({ locale, warehouses, onCreateWarehouse, onDeleteWarehouse,
   const run = useScreenAction(words);
   const list = useOptimisticList(warehouses ?? [], (warehouse) => warehouse.identifier);
   const [adding, setAdding] = useState(false);
+  // The server answering the form, and its refusal's words, shown on the field with everything typed kept.
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const open = (shown: boolean) => {
+    setError(null);
+    setAdding(shown);
+  };
   return (
     <div className={styles.section}>
       <Card
         title={hideTitle ? undefined : say(STOCK_WORDS.warehouse.warehouses, locale)}
         action={
-          <Button
-            look="secondary"
-            icon="plus"
-            disabled={warehouses === undefined || adding}
-            onClick={() => setAdding(true)}
-          >
+          <Button look="secondary" icon="plus" disabled={warehouses === undefined || adding} onClick={() => open(true)}>
             {say(STOCK_WORDS.warehouse.add, locale)}
           </Button>
         }
@@ -46,13 +49,31 @@ function SectionView({ locale, warehouses, onCreateWarehouse, onDeleteWarehouse,
         {adding && (
           <form
             className={styles.form}
-            onSubmit={(event) => {
+            onSubmit={async (event) => {
               event.preventDefault();
               const identifier = String(new FormData(event.currentTarget).get("identifier")).trim();
-              setAdding(false);
-              void list.add({ id: "", identifier, addressId: null, locations: [] }, () =>
-                run(() => onCreateWarehouse({ identifier }), say(STOCK_WORDS.common.added, locale)),
+              // One already listed never reaches the server: its identifier is taken.
+              let answer = null as ScreenAnswer;
+              let sent = false;
+              setError(null);
+              setSaving(true);
+              const done = await list.add({ id: "", identifier, addressId: null, locations: [] }, () =>
+                run(
+                  async () => {
+                    sent = true;
+                    return (answer = await onCreateWarehouse({ identifier }));
+                  },
+                  say(STOCK_WORDS.common.added, locale),
+                ),
               );
+              setSaving(false);
+              if (done) setAdding(false);
+              else
+                setError(
+                  sent
+                    ? answer && explainStockRefusal(answer, locale)
+                    : explainStockRefusal({ reason: "identifier-taken" }, locale),
+                );
             }}
           >
             <TextField
@@ -61,12 +82,19 @@ function SectionView({ locale, warehouses, onCreateWarehouse, onDeleteWarehouse,
               required
               maxLength={64}
               hint={say(STOCK_WORDS.warehouse.identifierHint, locale)}
+              disabled={saving}
+              error={error}
             />
             <div className={styles.buttons}>
-              <Button type="button" look="plain" onClick={() => setAdding(false)}>
+              <Button type="button" look="plain" onClick={() => open(false)}>
                 {say(STOCK_WORDS.common.cancel, locale)}
               </Button>
-              <Button type="submit" look="primary">
+              <Button
+                type="submit"
+                look="primary"
+                pending={saving}
+                pendingLabel={say(STOCK_WORDS.common.saving, locale)}
+              >
                 {say(STOCK_WORDS.common.save, locale)}
               </Button>
             </div>

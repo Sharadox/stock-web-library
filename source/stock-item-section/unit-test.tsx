@@ -110,8 +110,9 @@ test("takes a refused edit back, closes the form on Cancel, and has no Delete wi
   const edit = within(screen.getByRole("dialog"));
   fireEvent.change(edit.getByRole("textbox", { name: "Referência" }), { target: { value: "FOA" } });
   await act(async () => fireEvent.submit(edit.getByRole("textbox", { name: "Nome" }).closest("form")!));
-  expect(await screen.findByText("Outro artigo tem essa referência.")).toBeTruthy();
+  expect((await screen.findAllByText("Outro artigo tem essa referência.")).length).toBeGreaterThan(0);
   expect(table().getByText("LIN")).toBeTruthy();
+  fireEvent.click(edit.getByRole("button", { name: "Cancelar" }));
   fireEvent.click(screen.getByRole("button", { name: "Adicionar Artigo" }));
   fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancelar" }));
   expect(screen.queryByRole("textbox", { name: "Nome" })).toBeNull();
@@ -243,4 +244,107 @@ test("with a supplier chosen and no Unit Cost yet, the field says it is needed, 
   fireEvent.blur(add.getByRole("spinbutton", { name: "Unit Cost" }));
   expect(add.queryByRole("alert")).toBeNull();
   expect(save.disabled).toBe(false);
+});
+
+test("a refused add keeps the form open as typed, the refusal on its field, and the item shown at once goes", async () => {
+  let answer: (value: { reason: string } | null) => void = () => {};
+  const onCreate = vi.fn(() => new Promise<{ reason: string } | null>((resolve) => (answer = resolve)));
+  render(section({ onCreate, suppliers: [{ id: "p1", name: "Têxteis Lda" }], currency: "EUR" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add Item" }));
+  const add = within(screen.getByRole("dialog"));
+  fireEvent.change(add.getByRole("textbox", { name: "Name" }), { target: { value: "Velvet" } });
+  fireEvent.change(add.getByRole("textbox", { name: "SKU" }), { target: { value: "VEL" } });
+  fireEvent.click(add.getByRole("combobox", { name: "Supplier" }));
+  fireEvent.click(add.getByRole("option", { name: "Têxteis Lda" }));
+  fireEvent.change(add.getByRole("textbox", { name: "Supplier's Reference" }), { target: { value: "VL" } });
+  fireEvent.change(add.getByRole("spinbutton", { name: "Unit Cost" }), { target: { value: "24.5" } });
+  fireEvent.blur(add.getByRole("spinbutton", { name: "Unit Cost" }));
+  await act(async () => fireEvent.submit(add.getByRole("textbox", { name: "Name" }).closest("form")!));
+  // While the server answers, the item shows at once and the form waits, open, Save showing its loader.
+  expect(table().getByText("Velvet")).toBeTruthy();
+  expect(screen.getByRole("dialog")).toBeTruthy();
+  expect((add.getByRole("textbox", { name: "Name" }) as HTMLInputElement).disabled).toBe(true);
+  await act(async () => answer({ reason: "reference-invalid" }));
+  // Refused: the form is still open with everything typed, and the field says why.
+  expect(screen.getByRole("dialog")).toBeTruthy();
+  expect((add.getByRole("textbox", { name: "Name" }) as HTMLInputElement).value).toBe("Velvet");
+  expect((add.getByRole("textbox", { name: "SKU" }) as HTMLInputElement).value).toBe("VEL");
+  const reference = add.getByRole("textbox", { name: "Supplier's Reference" }) as HTMLInputElement;
+  expect(reference.value).toBe("VL");
+  expect(reference.getAttribute("aria-invalid")).toBe("true");
+  expect(add.getByRole("alert").textContent).toBe("A reference has up to 100 characters.");
+  expect(table().queryByText("Velvet")).toBeNull();
+  // Sent again and done: the form closes.
+  fireEvent.change(reference, { target: { value: "" } });
+  await act(async () => fireEvent.submit(reference.closest("form")!));
+  expect(onCreate).toHaveBeenLastCalledWith({
+    name: "Velvet",
+    sku: "VEL",
+    unit: "meter",
+    minimum: null,
+    suppliers: [{ supplierPartyId: "p1", reference: "", unitCostAmount: 2450 }],
+  });
+  expect(add.queryByRole("alert")).toBeNull();
+  await act(async () => answer(null));
+  expect(screen.queryByRole("textbox", { name: "Name" })).toBeNull();
+});
+
+test("a refused edit keeps the form open as typed, with the refusal on its field", async () => {
+  const onUpdate = vi.fn(async () => ({ reason: "sku-taken" }));
+  render(section({ onUpdate }));
+  menu("Linen");
+  fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
+  const edit = within(screen.getByRole("dialog"));
+  fireEvent.change(edit.getByRole("textbox", { name: "SKU" }), { target: { value: "FOA" } });
+  await act(async () => fireEvent.submit(edit.getByRole("textbox", { name: "Name" }).closest("form")!));
+  const sku = edit.getByRole("textbox", { name: "SKU" }) as HTMLInputElement;
+  expect(sku.value).toBe("FOA");
+  expect(sku.getAttribute("aria-invalid")).toBe("true");
+  expect(table().getByText("LIN")).toBeTruthy();
+  // A refusal no field explains (or a failure) keeps the form open too, with nothing marked.
+  onUpdate.mockImplementation(async () => ({ reason: "stock-item-missing" }));
+  await act(async () => fireEvent.submit(sku.closest("form")!));
+  expect(sku.getAttribute("aria-invalid")).toBeNull();
+  expect(screen.getByRole("dialog")).toBeTruthy();
+});
+
+test("a supplier without a reference edits as an empty field, and an emptied one shows as none", async () => {
+  const onUpdate = vi.fn(async () => null);
+  const unnamed: StockItem = {
+    ...linen,
+    suppliers: [
+      { supplierPartyId: "p1", reference: "TX", unitCost: { amount: 900, currency: "EUR" } },
+      { supplierPartyId: "p2", reference: null, unitCost: { amount: 800, currency: "EUR" } },
+    ],
+  };
+  render(
+    section({
+      items: [unnamed],
+      onUpdate,
+      suppliers: [
+        { id: "p1", name: "Têxteis Lda" },
+        { id: "p2", name: "Tecidos SA" },
+      ],
+    }),
+  );
+  menu("Linen");
+  fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
+  const edit = within(screen.getByRole("dialog"));
+  fireEvent.change(edit.getByRole("textbox", { name: "Supplier's Reference" }), { target: { value: "" } });
+  await act(async () => fireEvent.submit(edit.getByRole("textbox", { name: "Name" }).closest("form")!));
+  expect(onUpdate).toHaveBeenCalledWith(
+    expect.objectContaining({
+      suppliers: [
+        { supplierPartyId: "p1", reference: "", unitCostAmount: 900 },
+        { supplierPartyId: "p2", reference: "", unitCostAmount: 800 },
+      ],
+    }),
+  );
+  menu("Linen");
+  fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
+  const again = within(screen.getByRole("dialog"));
+  expect((again.getByRole("textbox", { name: "Supplier's Reference" }) as HTMLInputElement).value).toBe("");
+  fireEvent.click(again.getByRole("combobox", { name: "Supplier" }));
+  fireEvent.click(again.getByRole("option", { name: "Tecidos SA" }));
+  expect((again.getByRole("textbox", { name: "Supplier's Reference" }) as HTMLInputElement).value).toBe("");
 });

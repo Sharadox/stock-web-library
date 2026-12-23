@@ -19,9 +19,12 @@ import {
 import styles from "./index.module.scss";
 import type { StorageLocationCardProperties } from "@sharadox/stock-web-library/storage-location-card/type";
 import type { StockPlace, StorageLocationStock } from "@sharadox/stock-web-library/stock/type";
+import type { ScreenAnswer } from "@sharadox/interface-web-library/screen-action/type";
 
 type Here = StorageLocationStock["items"][number];
 
+/** The refusals about the quantity, shown on its field. */
+const QUANTITY_REFUSALS = ["stock-short", "quantity-invalid"];
 /**
  * A storage location's page, opened from its QR label: the warehouse and code, what is there and how much, and Move
  * Here (which item, from which location, how much), shown at once with a loader until the server answers and taken
@@ -52,6 +55,8 @@ export function StorageLocationCard({
   const [itemId, setItemId] = useState("");
   const [fromId, setFromId] = useState("");
   const [quantity, setQuantity] = useState<number | null>(null);
+  // The refusal's words on the quantity (what it is about), everything chosen kept.
+  const [error, setError] = useState<string | null>(null);
 
   const items = moved?.items ?? location.items;
   // What can come here: items with stock somewhere else.
@@ -61,8 +66,9 @@ export function StorageLocationCard({
   const sources = item?.level.places.filter(elsewhere) ?? [];
   const source = sources.find(({ storageLocationId }) => storageLocationId === fromId);
 
+  /** Shows the move at once and keeps the form open, waiting: done, it closes; refused, it stays as chosen. */
   const move = async () => {
-    setOpen(false);
+    setError(null);
     const transfer = {
       stockItemId: item!.id,
       fromStorageLocationId: source!.storageLocationId,
@@ -74,8 +80,14 @@ export function StorageLocationCard({
       ? items.map((here) => (here === known ? { ...here, quantity: here.quantity + quantity! } : here))
       : [...items, { stockItemId: item!.id, name: item!.name, sku: item!.sku, unit: item!.unit, quantity: quantity! }];
     setMoved({ items: after, pending: true });
-    const done = await run(() => onTransfer!(transfer));
+    let answer = null as ScreenAnswer;
+    const done = await run(async () => (answer = await onTransfer!(transfer)));
     setMoved(done ? { items: after, pending: false } : null);
+    if (!done) {
+      setError(answer && QUANTITY_REFUSALS.includes(answer.reason) ? words.explain(answer) : null);
+      return;
+    }
+    setOpen(false);
     setItemId("");
   };
 
@@ -87,7 +99,15 @@ export function StorageLocationCard({
         action={
           onTransfer &&
           stockItems && (
-            <Button look="primary" icon="arrow-down" disabled={moved?.pending} onClick={() => setOpen(true)}>
+            <Button
+              look="primary"
+              icon="arrow-down"
+              disabled={moved?.pending}
+              onClick={() => {
+                setError(null);
+                setOpen(true);
+              }}
+            >
               {say(STOCK_WORDS.location.moveHere, locale)}
             </Button>
           )
@@ -163,7 +183,8 @@ export function StorageLocationCard({
               locale={numberLocale(locale)}
               value={quantity}
               onChange={setQuantity}
-              disabled={!source}
+              disabled={!source || moved?.pending}
+              error={error}
               min={0.001}
               max={source?.quantity}
               decimals={3}
@@ -173,7 +194,13 @@ export function StorageLocationCard({
               <Button type="button" look="plain" onClick={() => setOpen(false)}>
                 {say(STOCK_WORDS.common.cancel, locale)}
               </Button>
-              <Button type="submit" look="primary" disabled={!source || quantity === null}>
+              <Button
+                type="submit"
+                look="primary"
+                disabled={!source || quantity === null}
+                pending={moved?.pending}
+                pendingLabel={say(STOCK_WORDS.common.saving, locale)}
+              >
                 {say(STOCK_WORDS.location.moveHere, locale)}
               </Button>
             </div>

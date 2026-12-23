@@ -10,6 +10,7 @@ import { STOCK_WORDS, say } from "@sharadox/stock-web-library/stock-words";
 import styles from "./index.module.scss";
 import type { StorageLocation } from "@sharadox/stock-web-library/stock/type";
 import type { WarehouseCardProperties } from "@sharadox/stock-web-library/warehouse-card/type";
+import type { ScreenAnswer } from "@sharadox/interface-web-library/screen-action/type";
 
 /**
  * One warehouse's card: its name, Print Labels and Delete, its storage locations (each with its label's code, a link
@@ -34,6 +35,13 @@ export function WarehouseCard({
   const run = useScreenAction(words);
   const locations = useOptimisticList(warehouse.locations, (location) => location.code);
   const [adding, setAdding] = useState(false);
+  // The server answering Add Location, and its refusal's words, shown on the field with everything typed kept.
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const open = (shown: boolean) => {
+    setError(null);
+    setAdding(shown);
+  };
   const name = warehouseName(warehouse.identifier);
   const buttons = (
     <div className={styles.buttons}>
@@ -88,10 +96,14 @@ export function WarehouseCard({
         {adding ? (
           <form
             className={styles.form}
-            onSubmit={(event) => {
+            onSubmit={async (event) => {
               event.preventDefault();
               const code = String(new FormData(event.currentTarget).get("code")).trim().toUpperCase();
-              setAdding(false);
+              // One already listed never reaches the server: its code is taken.
+              let answer = null as ScreenAnswer;
+              let sent = false;
+              setError(null);
+              setSaving(true);
               const shown: StorageLocation = {
                 id: "",
                 warehouseId: warehouse.id,
@@ -100,9 +112,18 @@ export function WarehouseCard({
                 position: warehouse.locations.length,
                 labelCode: "",
               };
-              void locations.add(shown, () =>
-                run(() => onCreateLocation({ warehouseId: warehouse.id, code }), say(STOCK_WORDS.common.added, locale)),
+              const done = await locations.add(shown, () =>
+                run(
+                  async () => {
+                    sent = true;
+                    return (answer = await onCreateLocation({ warehouseId: warehouse.id, code }));
+                  },
+                  say(STOCK_WORDS.common.added, locale),
+                ),
               );
+              setSaving(false);
+              if (done) setAdding(false);
+              else setError(sent ? answer && words.explain(answer) : words.explain({ reason: "code-taken" }));
             }}
           >
             <TextField
@@ -111,18 +132,25 @@ export function WarehouseCard({
               required
               maxLength={20}
               hint={say(STOCK_WORDS.warehouse.codeHint, locale)}
+              disabled={saving}
+              error={error}
             />
             <div className={styles.buttons}>
-              <Button type="button" look="plain" onClick={() => setAdding(false)}>
+              <Button type="button" look="plain" onClick={() => open(false)}>
                 {say(STOCK_WORDS.common.cancel, locale)}
               </Button>
-              <Button type="submit" look="primary">
+              <Button
+                type="submit"
+                look="primary"
+                pending={saving}
+                pendingLabel={say(STOCK_WORDS.common.saving, locale)}
+              >
                 {say(STOCK_WORDS.common.save, locale)}
               </Button>
             </div>
           </form>
         ) : (
-          <Button look="secondary" icon="plus" disabled={pending || !warehouse.id} onClick={() => setAdding(true)}>
+          <Button look="secondary" icon="plus" disabled={pending || !warehouse.id} onClick={() => open(true)}>
             {say(STOCK_WORDS.warehouse.addLocation, locale)}
           </Button>
         )}
