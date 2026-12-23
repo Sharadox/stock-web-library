@@ -99,3 +99,8 @@ test("shows a skeleton and no Add while the warehouses are on their way, then th
   await act(async () => render(section({ warehouses: Promise.resolve([]) })));
   expect(screen.getByText("No Warehouses Yet")).toBeTruthy();
 });
+
+test("hideTitle: under a section heading that already says it, the card has no title of its own", async () => {
+  await act(async () => render(section({ hideTitle: true })));
+  expect(screen.queryByRole("heading", { name: "Warehouses and Locations" })).toBeNull();
+});

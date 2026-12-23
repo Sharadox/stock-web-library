@@ -34,7 +34,7 @@ const draft = (values: StockItemValues): StockItem => ({
 });
 
 /** The card: Add Item, then the table, or skeleton rows while the items are on their way. */
-function SectionView({ locale, items, warehouseName, locationHref, onCreate, onUpdate, onDelete }: Shown) {
+function SectionView({ locale, items, warehouseName, locationHref, onCreate, onUpdate, onDelete, hideTitle }: Shown) {
   const words = useMemo(
     () => ({
       done: say(STOCK_WORDS.common.saved, locale),
@@ -73,7 +73,7 @@ function SectionView({ locale, items, warehouseName, locationHref, onCreate, onU
   const rows = items === undefined ? undefined : list.items.map(({ item }) => edited[item.id] ?? item);
   return (
     <Card
-      title={say(STOCK_WORDS.item.items, locale)}
+      title={hideTitle ? undefined : say(STOCK_WORDS.item.items, locale)}
       action={
         <Button look="secondary" icon="plus" disabled={items === undefined} onClick={() => setEditing("")}>
           {say(STOCK_WORDS.item.add, locale)}

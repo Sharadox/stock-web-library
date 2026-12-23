@@ -123,3 +123,8 @@ test("shows skeleton rows and no Add while the items are on their way, then the 
   await act(async () => render(section({ items: Promise.resolve([]) })));
   expect(screen.getAllByText("No Items Yet").length).toBeGreaterThan(0);
 });
+
+test("hideTitle: under a section heading that already says it, the card has no title of its own", async () => {
+  await act(async () => render(section({ hideTitle: true })));
+  expect(screen.queryByRole("heading", { name: "Items" })).toBeNull();
+});

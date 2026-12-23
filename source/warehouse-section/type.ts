@@ -16,4 +16,6 @@ export interface WarehouseSectionProperties {
   onDeleteWarehouse?: (warehouseId: string) => Promise<ScreenAnswer>;
   onCreateLocation: (location: { warehouseId: string; code: string }) => Promise<ScreenAnswer>;
   onDeleteLocation?: (storageLocationId: string) => Promise<ScreenAnswer>;
+  /** Draws the card without its own title, for a page whose section heading already says it. */
+  hideTitle?: boolean;
 }

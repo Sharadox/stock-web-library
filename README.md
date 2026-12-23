@@ -251,11 +251,12 @@ refused), shown at once, with a loader until it answers, taken back if refused, 
 need the interface's `ToastProvider` above them.
 
 - **`stock-item-section`** `StockItemSection({ locale, items, warehouseName?, locationHref?, onCreate, onUpdate,
-onDelete? })`: the Items table (cards on phones) with on hand, reserved, free (Below Minimum), and where; Add Item,
+onDelete?, hideTitle? })`: the Items table (cards on phones) with on hand, reserved, free (Below Minimum), and where; Add Item,
   Edit, Delete. `items` may be a promise (skeleton rows until it resolves). **`stock-item-form`** `StockItemForm`.
 - **`warehouse-section`** `WarehouseSection({ locale, warehouses, warehouseName?, labelHref?, locationHref?,
-onCreateWarehouse, onDeleteWarehouse?, onCreateLocation, onDeleteLocation? })`: Add Warehouse, then a
+onCreateWarehouse, onDeleteWarehouse?, onCreateLocation, onDeleteLocation?, hideTitle? })`: Add Warehouse, then a
   **`warehouse-card`** `WarehouseCard` per warehouse with its locations, Add Location and Print Labels.
+- `hideTitle` (both): no title of its own, under a section heading that already names it.
 - **`supplier-order-section`** `SupplierOrderSection({ locale, orders, supplierName, stockItems, locations,
 warehouseName?, onPlace, onCancel, onRecordArrival })`: tabs by state (Drafts, Arriving, Arrived, Canceled), a
   **`supplier-order-card`** `SupplierOrderCard` per order with Place Order, Record Arrival and Cancel Order.

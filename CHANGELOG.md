@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/stock-web-library`, newest first.
 
+## 0.1.6
+
+StockItemSection and WarehouseSection take hideTitle, for a page whose section heading already names them.
+
 ## 0.1.5
 
 Uses interface-web-library 0.5.4-development.56, money-web-library 0.1.4-development.17 and qr-code-web-library 0.1.4-development.17, so the platform installs one copy of each.
