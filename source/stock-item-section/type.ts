@@ -1,5 +1,5 @@
 import type { ScreenAnswer } from "@sharadox/interface-web-library/screen-action/type";
-import type { StockItemValues } from "@sharadox/stock-web-library/stock-item-form/type";
+import type { StockItemValues, SupplierChoice } from "@sharadox/stock-web-library/stock-item-form/type";
 import type { StockLocale } from "@sharadox/stock-web-library/stock-words/type";
 import type { StockItem, StockPlace } from "@sharadox/stock-web-library/stock/type";
 
@@ -11,6 +11,10 @@ export interface StockItemSectionProperties {
   warehouseName?: (identifier: string) => string;
   /** Where a location's page is, to link each place to it. */
   locationHref?: (place: StockPlace) => string;
+  /** The suppliers Add and Edit offer (each item's Supplier, reference and unit cost); without them, none. */
+  suppliers?: readonly SupplierChoice[];
+  /** What unit costs are in (ISO 4217, `EUR` unless told). */
+  currency?: string;
   onCreate: (values: StockItemValues) => Promise<ScreenAnswer>;
   onUpdate: (values: StockItemValues & { stockItemId: string }) => Promise<ScreenAnswer>;
   /** Deletes an item; without it there is no Delete. */

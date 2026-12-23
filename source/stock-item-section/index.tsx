@@ -34,8 +34,27 @@ const draft = (values: StockItemValues): StockItem => ({
   level: { onHand: 0, reserved: 0, free: 0, places: [] },
 });
 
+/** An item's suppliers as an edit shows them at once: those given, priced in the section's currency. */
+const shownSuppliers = (item: StockItem, values: StockItemValues, currency: string) =>
+  values.suppliers?.map(({ supplierPartyId, reference, unitCostAmount }) => ({
+    supplierPartyId,
+    reference,
+    unitCost: { amount: unitCostAmount, currency },
+  })) ?? item.suppliers;
+
 /** The card: Add Item, then the table, or skeleton rows while the items are on their way. */
-function SectionView({ locale, items, warehouseName, locationHref, onCreate, onUpdate, onDelete, hideTitle }: Shown) {
+function SectionView({
+  locale,
+  items,
+  warehouseName,
+  locationHref,
+  suppliers,
+  currency = "EUR",
+  onCreate,
+  onUpdate,
+  onDelete,
+  hideTitle,
+}: Shown) {
   const words = useMemo(
     () => ({
       done: say(STOCK_WORDS.common.saved, locale),
@@ -59,7 +78,10 @@ function SectionView({ locale, items, warehouseName, locationHref, onCreate, onU
       await list.add(draft(values), () => run(() => onCreate(values), say(STOCK_WORDS.common.added, locale)));
       return;
     }
-    setEdited((shown) => ({ ...shown, [item.id]: { ...item, ...values } }));
+    setEdited((shown) => ({
+      ...shown,
+      [item.id]: { ...item, ...values, suppliers: shownSuppliers(item, values, currency) },
+    }));
     const done = await run(() => onUpdate({ ...values, stockItemId: item.id }));
     if (!done)
       setEdited((shown) => {
@@ -202,6 +224,7 @@ function SectionView({ locale, items, warehouseName, locationHref, onCreate, onU
             key={editing}
             locale={locale}
             item={editedItem && (edited[editedItem.id] ?? editedItem)}
+            {...(suppliers ? { suppliers, currency } : {})}
             onSubmit={(values) => void save(values)}
             onCancel={() => setEditing(null)}
           />

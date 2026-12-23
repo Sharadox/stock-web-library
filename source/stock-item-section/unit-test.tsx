@@ -145,3 +145,64 @@ test("the items are by name, A to Z, and the sort select says so; Z to A turns t
   fireEvent.click(within(screen.getByRole("table")).getByRole("button", { name: "Name" }));
   expect(names()).toEqual(ascending.toReversed());
 });
+
+test("with suppliers to choose from, sets an item's supplier, its reference and unit cost, and keeps its others", async () => {
+  const onUpdate = vi.fn(async () => null);
+  const onCreate = vi.fn(async () => null);
+  const priced: StockItem = {
+    ...linen,
+    suppliers: [
+      { supplierPartyId: "p2", reference: "OLD", unitCost: { amount: 900, currency: "EUR" } },
+      { supplierPartyId: "p3", reference: "KEEP", unitCost: { amount: 800, currency: "EUR" } },
+    ],
+  };
+  render(
+    section({
+      items: [priced, foam],
+      onUpdate,
+      onCreate,
+      suppliers: [
+        { id: "p1", name: "Têxteis Lda" },
+        { id: "p2", name: "Tecidos SA" },
+        { id: "p3", name: "Espumas Lda" },
+      ],
+      currency: "EUR",
+    }),
+  );
+  menu("Linen");
+  fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
+  const edit = within(screen.getByRole("dialog"));
+  expect(edit.getByRole("combobox", { name: "Supplier" }).textContent).toContain("Tecidos SA");
+  expect((edit.getByRole("textbox", { name: "Supplier's Reference" }) as HTMLInputElement).value).toBe("OLD");
+  // Another of its suppliers chosen brings its own reference and price.
+  fireEvent.click(edit.getByRole("combobox", { name: "Supplier" }));
+  fireEvent.click(edit.getByRole("option", { name: "Espumas Lda" }));
+  expect((edit.getByRole("textbox", { name: "Supplier's Reference" }) as HTMLInputElement).value).toBe("KEEP");
+  expect((edit.getByRole("spinbutton", { name: "Unit Cost" }) as HTMLInputElement).value).toBe("8.00");
+  fireEvent.click(edit.getByRole("combobox", { name: "Supplier" }));
+  fireEvent.click(edit.getByRole("option", { name: "Têxteis Lda" }));
+  fireEvent.change(edit.getByRole("textbox", { name: "Supplier's Reference" }), { target: { value: " TX-1 " } });
+  const cost = edit.getByRole("spinbutton", { name: "Unit Cost" });
+  fireEvent.change(cost, { target: { value: "12.5" } });
+  fireEvent.blur(cost);
+  await act(async () => fireEvent.submit(edit.getByRole("textbox", { name: "Name" }).closest("form")!));
+  expect(onUpdate).toHaveBeenCalledWith({
+    stockItemId: "i1",
+    name: "Linen",
+    sku: "LIN",
+    unit: "meter",
+    minimum: 20,
+    suppliers: [
+      { supplierPartyId: "p1", reference: "TX-1", unitCostAmount: 1250 },
+      { supplierPartyId: "p3", reference: "KEEP", unitCostAmount: 800 },
+    ],
+  });
+  // An item added without a supplier says so: no suppliers.
+  fireEvent.click(screen.getByRole("button", { name: "Add Item" }));
+  const add = within(screen.getByRole("dialog"));
+  expect(add.getByRole("combobox", { name: "Supplier" }).textContent).toContain("No Supplier");
+  fireEvent.change(add.getByRole("textbox", { name: "Name" }), { target: { value: "Zip" } });
+  fireEvent.change(add.getByRole("textbox", { name: "SKU" }), { target: { value: "ZIP" } });
+  await act(async () => fireEvent.submit(add.getByRole("textbox", { name: "Name" }).closest("form")!));
+  expect(onCreate).toHaveBeenCalledWith({ name: "Zip", sku: "ZIP", unit: "meter", minimum: null, suppliers: [] });
+});

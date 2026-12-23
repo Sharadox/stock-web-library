@@ -1,16 +1,20 @@
 "use client";
 import { Suspense, use, useMemo, useState } from "react";
+import { Button } from "@sharadox/interface-web-library/button";
 import { Card } from "@sharadox/interface-web-library/card";
+import { Dialog } from "@sharadox/interface-web-library/dialog";
 import { EmptyState } from "@sharadox/interface-web-library/empty-state";
 import { SkeletonValue } from "@sharadox/interface-web-library/skeleton-value";
 import { Tabs } from "@sharadox/interface-web-library/tabs";
 import { useScreenAction } from "@sharadox/interface-web-library/screen-action";
 import { explainStockRefusal, STOCK_WORDS, say } from "@sharadox/stock-web-library/stock-words";
 import { SupplierOrderCard } from "@sharadox/stock-web-library/supplier-order-card";
+import { SupplierOrderForm } from "@sharadox/stock-web-library/supplier-order-form";
 import styles from "./index.module.scss";
 import type { ArrivalValues } from "@sharadox/stock-web-library/arrival-form/type";
 import type { SupplierOrder, SupplierOrderLineState } from "@sharadox/stock-web-library/stock/type";
 import type { SupplierOrderSectionProperties } from "@sharadox/stock-web-library/supplier-order-section/type";
+import type { SupplierOrderValues } from "@sharadox/stock-web-library/supplier-order-form/type";
 
 type Shown = Omit<SupplierOrderSectionProperties, "orders"> & { orders: readonly SupplierOrder[] | undefined };
 
@@ -34,6 +38,39 @@ function arrive(order: SupplierOrder, { supplierOrderLineId, quantity, storageLo
   };
 }
 
+/** An order as typed, shown at once until the page reads the orders again. */
+function typedOrder(
+  id: string,
+  { supplierPartyId, reference, lines }: SupplierOrderValues,
+  { state, number, currency }: { state: "draft" | "placed"; number: string; currency: string },
+): SupplierOrder {
+  return {
+    id,
+    number,
+    supplierPartyId,
+    state,
+    reference: reference || null,
+    expectedOn: null,
+    createdAt: new Date(),
+    placedAt: state === "placed" ? new Date() : null,
+    canceledAt: null,
+    lines: lines.map((line, index) => ({
+      id: `${id}-${index}`,
+      supplierOrderId: id,
+      stockItemId: line.stockItemId,
+      quantity: line.quantity,
+      unitCost: { amount: line.unitCostAmount, currency },
+      arrivedQuantity: 0,
+      state: "pending",
+      arrivals: [],
+    })),
+    total: {
+      amount: lines.reduce((sum, line) => sum + Math.round(line.quantity * line.unitCostAmount), 0),
+      currency,
+    },
+  };
+}
+
 /** The groups of the tabs, by state. */
 const GROUPS = [
   { value: "draft", words: STOCK_WORDS.order.drafts, states: ["draft"] },
@@ -43,7 +80,18 @@ const GROUPS = [
 ] as const;
 
 /** The section: the orders in tabs by state, or a skeleton while they are on their way. */
-function SectionView({ locale, orders, onPlace, onCancel, onRecordArrival, ...card }: Shown) {
+function SectionView({
+  locale,
+  orders,
+  suppliers,
+  currency = "EUR",
+  onCreate,
+  onUpdate,
+  onPlace,
+  onCancel,
+  onRecordArrival,
+  ...card
+}: Shown) {
   const words = useMemo(
     () => ({
       done: say(STOCK_WORDS.common.saved, locale),
@@ -67,7 +115,56 @@ function SectionView({ locale, orders, onPlace, onCancel, onRecordArrival, ...ca
     });
   };
 
-  const all = (orders ?? []).map((order) => shown[order.id] ?? { order, pending: false });
+  // New orders shown at once (a loader on each until the server answers), until the page reads the orders again.
+  const [added, setAdded] = useState<{ order: SupplierOrder; pending: boolean }[]>([]);
+  const [addedFor, setAddedFor] = useState(orders);
+  if (addedFor !== orders) {
+    setAddedFor(orders);
+    setAdded((current) => current.filter(({ pending }) => pending));
+  }
+  // The form open: "" for a new order, a draft's id to edit it, null for none.
+  const [editing, setEditing] = useState<string | null>(null);
+  const [count, setCount] = useState(0);
+
+  const create = async (values: SupplierOrderValues, place: boolean) => {
+    setEditing(null);
+    const id = `new-${count}`;
+    setCount(count + 1);
+    const order = typedOrder(id, values, {
+      state: place ? "placed" : "draft",
+      number: say(STOCK_WORDS.order.newOrderName, locale),
+      currency,
+    });
+    setAdded((current) => [...current, { order, pending: true }]);
+    const done = await run(
+      () =>
+        onCreate!({
+          supplierPartyId: values.supplierPartyId,
+          ...(values.reference ? { reference: values.reference } : {}),
+          lines: values.lines,
+          place,
+        }),
+      say(place ? STOCK_WORDS.order.placed : STOCK_WORDS.order.draftSaved, locale),
+    );
+    setAdded((current) =>
+      done
+        ? current.map((entry) => (entry.order.id === id ? { order, pending: false } : entry))
+        : current.filter((entry) => entry.order.id !== id),
+    );
+  };
+
+  const all = [...(orders ?? []).map((order) => shown[order.id] ?? { order, pending: false }), ...added];
+  const editedOrder = editing ? all.find(({ order }) => order.id === editing)?.order : undefined;
+  const update = (order: SupplierOrder, values: SupplierOrderValues) => {
+    setEditing(null);
+    const changed = {
+      ...typedOrder(order.id, values, { state: "draft", number: order.number, currency }),
+      createdAt: order.createdAt,
+    };
+    void change(order, changed, () =>
+      run(() => onUpdate!({ supplierOrderId: order.id, reference: values.reference || null, lines: values.lines })),
+    );
+  };
   const list = (states: readonly string[]) => {
     const inGroup = all.filter(({ order }) => states.includes(order.state));
     if (inGroup.length === 0)
@@ -88,6 +185,7 @@ function SectionView({ locale, orders, onPlace, onCancel, onRecordArrival, ...ca
             order={order}
             pending={pending}
             {...card}
+            {...(onUpdate ? { onEdit: () => setEditing(order.id) } : {})}
             onPlace={() =>
               void change(order, { ...order, state: "placed" }, () =>
                 run(() => onPlace(order.id), say(STOCK_WORDS.order.placed, locale)),
@@ -108,8 +206,43 @@ function SectionView({ locale, orders, onPlace, onCancel, onRecordArrival, ...ca
       </div>
     );
   };
+  const creating = Boolean(onCreate && suppliers);
   return (
-    <Card title={say(STOCK_WORDS.order.orders, locale)}>
+    <Card
+      title={say(STOCK_WORDS.order.orders, locale)}
+      {...(creating
+        ? {
+            action: (
+              <Button look="secondary" icon="plus" disabled={orders === undefined} onClick={() => setEditing("")}>
+                {say(STOCK_WORDS.order.newOrder, locale)}
+              </Button>
+            ),
+          }
+        : {})}
+    >
+      <Dialog
+        open={editing !== null}
+        onClose={() => setEditing(null)}
+        title={
+          editedOrder
+            ? `${say(STOCK_WORDS.order.edit, locale)} · ${editedOrder.number}`
+            : say(STOCK_WORDS.order.newOrder, locale)
+        }
+        closeLabel={say(STOCK_WORDS.common.close, locale)}
+      >
+        {editing !== null && (
+          <SupplierOrderForm
+            key={editing}
+            locale={locale}
+            suppliers={suppliers ?? []}
+            stockItems={card.stockItems}
+            currency={currency}
+            {...(editedOrder ? { order: editedOrder } : {})}
+            onSubmit={(values, place) => (editedOrder ? update(editedOrder, values) : void create(values, place))}
+            onCancel={() => setEditing(null)}
+          />
+        )}
+      </Dialog>
       {orders === undefined ? (
         <SkeletonValue width="24ch" label={say(STOCK_WORDS.common.loading, locale)} />
       ) : (
@@ -136,7 +269,9 @@ function LoadedSection({ orders, ...properties }: SupplierOrderSectionProperties
 
 /**
  * The stock's Supplier Orders, in tabs by state (Drafts, Arriving, Arrived, Canceled; Arriving first), one card per
- * order with Place Order, Record Arrival (the line, how much, and the location, chosen or scanned) and Cancel Order.
+ * order with Place Order, Record Arrival (the line, how much, and the location, chosen or scanned) and Cancel Order;
+ * with `onCreate` and `suppliers`, New Supplier Order first (a supplier, lines of items with quantities and unit
+ * costs, Save as Draft or Place Order), and with `onUpdate`, Edit on each draft (its lines and reference).
  * Each change shows at once (the state moves, the arrival adds up) with a loader until the server answers, taken back
  * if refused, with a notification either way.
  *
