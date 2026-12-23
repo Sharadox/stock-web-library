@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/stock-web-library`, newest first.
 
+## 0.1.11
+
+Add Item with an SKU another item already has asks the server, so its refusal shows on SKU and as a notification; a warehouse identifier or location code already listed is refused on its field and as a notification.
+
 ## 0.1.10
 
 A supplier's reference for a stock item is optional: an empty one counts as none (migration 0003 moves it to its presence table, stock_item_supplier_reference). A refused Add or Edit (items, supplier orders, warehouses, locations, Move Here, Record Arrival) keeps its form open with everything typed, the refusal shown on the field it is about, with a loader on Save while the server answers.

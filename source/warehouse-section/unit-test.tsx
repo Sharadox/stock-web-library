@@ -164,3 +164,25 @@ test("a location code already listed is taken, without asking the server", async
   expect(onCreateLocation).not.toHaveBeenCalled();
   expect(screen.getByRole("textbox", { name: "Code" }).getAttribute("aria-invalid")).toBe("true");
 });
+
+test("a warehouse identifier or location code already listed shows on its field and as a notification", async () => {
+  render(section({}));
+  // The notifications: the alerts outside the field being refused.
+  const notifications = (field: HTMLElement) =>
+    screen
+      .getAllByRole("alert")
+      .filter((alert) => !field.closest("form")!.contains(alert))
+      .map((alert) => alert.textContent);
+  fireEvent.click(screen.getByRole("button", { name: "Add Warehouse" }));
+  const identifier = screen.getByRole("textbox", { name: "Identifier" });
+  fireEvent.change(identifier, { target: { value: "store" } });
+  await act(async () => fireEvent.submit(identifier.closest("form")!));
+  expect(identifier.getAttribute("aria-invalid")).toBe("true");
+  expect(notifications(identifier)).toContain("Another warehouse has that identifier.");
+  fireEvent.click(card("WORKSHOP").getByRole("button", { name: "Add Location" }));
+  const code = screen.getByRole("textbox", { name: "Code" });
+  fireEvent.change(code, { target: { value: "f-01" } });
+  await act(async () => fireEvent.submit(code.closest("form")!));
+  expect(code.getAttribute("aria-invalid")).toBe("true");
+  expect(notifications(code)).toContain(within(code.closest("form")!).getByRole("alert").textContent);
+});

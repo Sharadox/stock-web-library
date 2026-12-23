@@ -66,14 +66,11 @@ function SectionView({ locale, warehouses, onCreateWarehouse, onDeleteWarehouse,
                   say(STOCK_WORDS.common.added, locale),
                 ),
               );
+              // Taken without asking: said on the field and as a notification, as the server's refusal would be.
+              if (!done && !sent) await run(async () => (answer = { reason: "identifier-taken" }));
               setSaving(false);
               if (done) setAdding(false);
-              else
-                setError(
-                  sent
-                    ? answer && explainStockRefusal(answer, locale)
-                    : explainStockRefusal({ reason: "identifier-taken" }, locale),
-                );
+              else setError(answer && explainStockRefusal(answer, locale));
             }}
           >
             <TextField

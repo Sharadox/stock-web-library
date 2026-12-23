@@ -348,3 +348,24 @@ test("a supplier without a reference edits as an empty field, and an emptied one
   fireEvent.click(again.getByRole("option", { name: "Tecidos SA" }));
   expect((again.getByRole("textbox", { name: "Supplier's Reference" }) as HTMLInputElement).value).toBe("");
 });
+
+test("an add with an SKU another item already has still asks the server: its refusal shows on the SKU field and as a notification", async () => {
+  const onCreate = vi.fn(async () => ({ reason: "sku-taken" }));
+  render(section({ onCreate }));
+  fireEvent.click(screen.getByRole("button", { name: "Add Item" }));
+  const add = within(screen.getByRole("dialog"));
+  fireEvent.change(add.getByRole("textbox", { name: "Name" }), { target: { value: "Linen, Again" } });
+  // The same SKU as Linen's, case aside.
+  fireEvent.change(add.getByRole("textbox", { name: "SKU" }), { target: { value: "lin" } });
+  await act(async () => fireEvent.submit(add.getByRole("textbox", { name: "Name" }).closest("form")!));
+  expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ name: "Linen, Again", sku: "lin" }));
+  // Refused: the form stays open as typed, the SKU field says why, and so does a notification.
+  const sku = add.getByRole("textbox", { name: "SKU" }) as HTMLInputElement;
+  expect(sku.value).toBe("lin");
+  expect(sku.getAttribute("aria-invalid")).toBe("true");
+  expect(add.getByRole("alert").textContent).toBe("Another item has that SKU.");
+  const notifications = screen.getAllByRole("alert").filter((alert) => !screen.getByRole("dialog").contains(alert));
+  expect(notifications.map((alert) => alert.textContent)).toContain("Another item has that SKU.");
+  // The item already listed stays once; no second row was shown at once.
+  expect(table().getAllByText("LIN")).toHaveLength(1);
+});

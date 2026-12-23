@@ -99,7 +99,7 @@ export function WarehouseCard({
             onSubmit={async (event) => {
               event.preventDefault();
               const code = String(new FormData(event.currentTarget).get("code")).trim().toUpperCase();
-              // One already listed never reaches the server: its code is taken.
+              // One already listed never reaches the server: its code is taken (said as the server would).
               let answer = null as ScreenAnswer;
               let sent = false;
               setError(null);
@@ -121,9 +121,11 @@ export function WarehouseCard({
                   say(STOCK_WORDS.common.added, locale),
                 ),
               );
+              // Taken without asking: said on the field and as a notification, as the server's refusal would be.
+              if (!done && !sent) await run(async () => (answer = { reason: "code-taken" }));
               setSaving(false);
               if (done) setAdding(false);
-              else setError(sent ? answer && words.explain(answer) : words.explain({ reason: "code-taken" }));
+              else setError(answer && words.explain(answer));
             }}
           >
             <TextField

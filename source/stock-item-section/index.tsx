@@ -99,13 +99,17 @@ function SectionView({
     setRefusal(null);
     setSaving(true);
     let done: boolean;
-    if (!item)
-      done = await list.add(draft(values), () =>
-        run(
-          send(() => onCreate(values)),
-          say(STOCK_WORDS.common.added, locale),
-        ),
+    const create = () =>
+      run(
+        send(() => onCreate(values)),
+        say(STOCK_WORDS.common.added, locale),
       );
+    // An SKU already listed isn't shown twice, yet the server still decides: its refusal (`sku-taken`) shows on the
+    // field and as a notification, never a Save that does nothing.
+    if (!item)
+      done = list.items.some((shown) => skuKey(shown.item) === values.sku.toLowerCase())
+        ? await create()
+        : await list.add(draft(values), create);
     else {
       setEdited((shown) => ({
         ...shown,
