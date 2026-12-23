@@ -31,7 +31,7 @@ const TONE: Record<SupplierOrderState | SupplierOrderLineState, StatusTone> = {
 
 /**
  * One supplier order's card: its number, supplier, state, expected day, lines (each with what arrived of it) and
- * total, with the actions its state allows: Place Order (a draft), Record Arrival (placed, partly arrived), and
+ * total, with the actions its state allows: Edit and Place Order (a draft), Record Arrival (placed, partly arrived), and
  * Cancel Order (before anything arrived, asked again in a dialog).
  *
  * @example
@@ -46,6 +46,7 @@ export function SupplierOrderCard({
   locations,
   warehouseName,
   onPlace,
+  onEdit,
   onCancel,
   onRecordArrival,
 }: SupplierOrderCardProperties) {
@@ -53,6 +54,7 @@ export function SupplierOrderCard({
   const item = (stockItemId: string) => stockItems.find(({ id }) => id === stockItemId);
   const { state } = order;
   const canPlace = onPlace && state === "draft";
+  const canEdit = onEdit && state === "draft";
   const canArrive = onRecordArrival && (state === "placed" || state === "partly-arrived");
   const canCancel = onCancel && (state === "draft" || state === "placed");
   const description = [
@@ -97,11 +99,16 @@ export function SupplierOrderCard({
           <span>{say(STOCK_WORDS.order.total, locale)}</span>
           <strong>{formatMoney(order.total, numberLocale(locale))}</strong>
         </p>
-        {(canPlace || canArrive || canCancel) && (
+        {(canPlace || canEdit || canArrive || canCancel) && (
           <div className={styles.buttons}>
             {canCancel && (
               <Button look="plain" disabled={pending} onClick={() => setDialog("cancel")}>
                 {say(STOCK_WORDS.order.cancel, locale)}
+              </Button>
+            )}
+            {canEdit && (
+              <Button look="secondary" icon="pencil" disabled={pending} onClick={onEdit}>
+                {say(STOCK_WORDS.common.edit, locale)}
               </Button>
             )}
             {canArrive && (

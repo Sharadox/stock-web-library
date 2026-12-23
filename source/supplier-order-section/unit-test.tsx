@@ -170,3 +170,142 @@ test("shows a skeleton while the orders are on their way, and unknown items by i
   expect(screen.getByRole("tab", { selected: true }).textContent).toContain("A Chegar");
   expect(card("PO-2026-0002").getAllByText("linen").length).toBeGreaterThan(0);
 });
+
+const suppliers = [
+  { id: "p1", name: "Têxteis Lda" },
+  { id: "p2", name: "Espumas SA" },
+];
+const priced = [
+  {
+    id: "linen",
+    name: "Linen",
+    unit: "meter" as const,
+    suppliers: [{ supplierPartyId: "p1", reference: "TX", unitCost: money(1250) }],
+  },
+  { id: "foam", name: "Foam", unit: "piece" as const },
+];
+const choose = (scope: ReturnType<typeof within>, field: string, option: string) => {
+  fireEvent.click(scope.getByRole("combobox", { name: field }));
+  fireEvent.click(scope.getByRole("option", { name: option }));
+};
+const type = (field: HTMLElement, value: string) => {
+  fireEvent.change(field, { target: { value } });
+  fireEvent.blur(field);
+};
+
+test("makes a new supplier order: a supplier, lines of items with quantities, saved as a draft or placed at once", async () => {
+  const onCreate = vi.fn(async () => null);
+  render(section({ suppliers, stockItems: priced, onCreate }));
+  fireEvent.click(screen.getByRole("button", { name: "New Supplier Order" }));
+  let form = within(screen.getByRole("dialog", { name: "New Supplier Order" }));
+  expect((form.getByRole("button", { name: "Save as Draft" }) as HTMLButtonElement).disabled).toBe(true);
+  choose(form, "Supplier", "Têxteis Lda");
+  fireEvent.click(form.getByRole("button", { name: "Add Line" }));
+  choose(form, "Item · Line 1", "Linen");
+  // The supplier's price for the item comes in by itself.
+  expect((form.getByRole("spinbutton", { name: "Unit Cost · Line 1" }) as HTMLInputElement).value).toBe("12.50");
+  type(form.getByRole("spinbutton", { name: "Quantity · Line 1" }), "30");
+  fireEvent.click(form.getByRole("button", { name: "Add Line" }));
+  choose(form, "Item · Line 2", "Foam");
+  type(form.getByRole("spinbutton", { name: "Quantity · Line 2" }), "4");
+  type(form.getByRole("spinbutton", { name: "Unit Cost · Line 2" }), "3");
+  fireEvent.click(form.getByRole("button", { name: "Add Line" }));
+  fireEvent.click(form.getByRole("button", { name: "Remove · Line 3" }));
+  fireEvent.change(form.getByRole("textbox", { name: "Supplier's Reference" }), { target: { value: " R-7 " } });
+  await act(async () => fireEvent.click(form.getByRole("button", { name: "Save as Draft" })));
+  expect(onCreate).toHaveBeenCalledWith({
+    supplierPartyId: "p1",
+    reference: "R-7",
+    lines: [
+      { stockItemId: "linen", quantity: 30, unitCostAmount: 1250 },
+      { stockItemId: "foam", quantity: 4, unitCostAmount: 300 },
+    ],
+    place: false,
+  });
+  expect(screen.queryByRole("button", { name: "Save as Draft" })).toBeNull();
+  tab(/Drafts/);
+  expect(screen.getByRole("tab", { name: /Drafts/ }).textContent).toContain("2");
+  expect(card("New Order").getByText("€387.00")).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: "New Supplier Order" }));
+  form = within(screen.getByRole("dialog", { name: "New Supplier Order" }));
+  choose(form, "Supplier", "Espumas SA");
+  fireEvent.click(form.getByRole("button", { name: "Add Line" }));
+  choose(form, "Item · Line 1", "Foam");
+  type(form.getByRole("spinbutton", { name: "Quantity · Line 1" }), "2");
+  type(form.getByRole("spinbutton", { name: "Unit Cost · Line 1" }), "5");
+  await act(async () => fireEvent.click(form.getByRole("button", { name: "Place Order" })));
+  expect(onCreate).toHaveBeenLastCalledWith({
+    supplierPartyId: "p2",
+    lines: [{ stockItemId: "foam", quantity: 2, unitCostAmount: 500 }],
+    place: true,
+  });
+  tab(/Arriving/);
+  expect(screen.getAllByRole("heading", { name: "New Order" }).length).toBe(1);
+});
+
+test("a refused new order goes, the form closes on Cancel, and a draft's lines are edited", async () => {
+  const onCreate = vi.fn(async () => ({ reason: "lines-invalid" }));
+  const onUpdate = vi.fn(async () => null);
+  render(section({ suppliers, stockItems: priced, onCreate, onUpdate, locale: "pt" }));
+  fireEvent.click(screen.getByRole("button", { name: "Nova Encomenda a Fornecedor" }));
+  let form = within(screen.getByRole("dialog", { name: "Nova Encomenda a Fornecedor" }));
+  choose(form, "Fornecedor", "Têxteis Lda");
+  fireEvent.click(form.getByRole("button", { name: "Adicionar Linha" }));
+  choose(form, "Artigo · Linha 1", "Foam");
+  type(form.getByRole("spinbutton", { name: "Quantidade · Linha 1" }), "1");
+  type(form.getByRole("spinbutton", { name: "Custo Unitário · Linha 1" }), "1");
+  await act(async () => fireEvent.click(form.getByRole("button", { name: "Guardar como Rascunho" })));
+  expect(onCreate).toHaveBeenCalled();
+  tab(/Rascunhos/);
+  expect(screen.queryByRole("heading", { name: "Nova Encomenda" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Nova Encomenda a Fornecedor" }));
+  form = within(screen.getByRole("dialog", { name: "Nova Encomenda a Fornecedor" }));
+  fireEvent.click(form.getByRole("button", { name: "Cancelar" }));
+  expect(screen.queryByRole("button", { name: "Guardar como Rascunho" })).toBeNull();
+
+  fireEvent.click(card("PO-2026-0001").getByRole("button", { name: "Editar" }));
+  const edit = within(screen.getByRole("dialog", { name: "Editar Encomenda · PO-2026-0001" }));
+  expect(edit.queryByRole("combobox", { name: "Fornecedor" })).toBeNull();
+  expect((edit.getByRole("spinbutton", { name: "Quantidade · Linha 1" }) as HTMLInputElement).value).toBe("10,000");
+  type(edit.getByRole("spinbutton", { name: "Quantidade · Linha 1" }), "12");
+  await act(async () => fireEvent.click(edit.getByRole("button", { name: "Guardar" })));
+  expect(onUpdate).toHaveBeenCalledWith({
+    supplierOrderId: "1",
+    reference: null,
+    lines: [{ stockItemId: "linen", quantity: 12, unitCostAmount: 1250 }],
+  });
+  expect(card("PO-2026-0001").getByText("12 m · 12,50 €")).toBeTruthy();
+});
+
+test("a new order goes once the page reads the orders again, and the form closes with Close", async () => {
+  const onUpdate = vi.fn(async () => null);
+  const { rerender } = render(section({ suppliers, stockItems: priced, onCreate: vi.fn(async () => null) }));
+  fireEvent.click(screen.getByRole("button", { name: "New Supplier Order" }));
+  const form = within(screen.getByRole("dialog", { name: "New Supplier Order" }));
+  choose(form, "Supplier", "Espumas SA");
+  fireEvent.click(form.getByRole("button", { name: "Add Line" }));
+  choose(form, "Item · Line 1", "Linen");
+  type(form.getByRole("spinbutton", { name: "Quantity · Line 1" }), "1");
+  type(form.getByRole("spinbutton", { name: "Unit Cost · Line 1" }), "2");
+  await act(async () => fireEvent.click(form.getByRole("button", { name: "Save as Draft" })));
+  tab(/Drafts/);
+  expect(screen.getByRole("heading", { name: "New Order" })).toBeTruthy();
+  rerender(section({ suppliers, stockItems: priced, orders: [...orders] }));
+  expect(screen.queryByRole("heading", { name: "New Order" })).toBeNull();
+  // Without suppliers, a draft is still edited; Close closes its form.
+  rerender(section({ onUpdate }));
+  tab(/Drafts/);
+  fireEvent.click(card("PO-2026-0001").getByRole("button", { name: "Edit" }));
+  fireEvent.click(
+    within(screen.getByRole("dialog", { name: "Edit Order · PO-2026-0001" })).getByRole("button", { name: "Close" }),
+  );
+  expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+});
+
+test("has no New Supplier Order or Edit without their actions", () => {
+  render(section({ suppliers }));
+  expect(screen.queryByRole("button", { name: "New Supplier Order" })).toBeNull();
+  tab(/Drafts/);
+  expect(card("PO-2026-0001").queryByRole("button", { name: "Edit" })).toBeNull();
+});

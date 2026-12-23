@@ -4,29 +4,84 @@ import { Button } from "@sharadox/interface-web-library/button";
 import { NumberField } from "@sharadox/interface-web-library/number-field";
 import { Select } from "@sharadox/interface-web-library/select";
 import { TextField } from "@sharadox/interface-web-library/text-field";
-import { SKU_MAXIMUM_LENGTH, STOCK_ITEM_NAME_MAXIMUM_LENGTH, STOCK_UNITS } from "@sharadox/stock-web-library/stock";
+import {
+  REFERENCE_MAXIMUM_LENGTH,
+  SKU_MAXIMUM_LENGTH,
+  STOCK_ITEM_NAME_MAXIMUM_LENGTH,
+  STOCK_UNITS,
+} from "@sharadox/stock-web-library/stock";
 import { numberLocale, numberWords, STOCK_WORDS, say, unitSuffix } from "@sharadox/stock-web-library/stock-words";
 import styles from "./index.module.scss";
-import type { StockItemFormProperties } from "@sharadox/stock-web-library/stock-item-form/type";
+import type {
+  StockItemFormProperties,
+  StockItemSupplierValues,
+} from "@sharadox/stock-web-library/stock-item-form/type";
 import type { StockUnit } from "@sharadox/stock-web-library/stock/type";
+
+/** A currency's symbol as the locale writes it (`€`). */
+const currencySymbol = (currency: string, locale: string) =>
+  new Intl.NumberFormat(locale, { style: "currency", currency })
+    .formatToParts(0)
+    .find((part) => part.type === "currency")!.value;
 
 /**
  * The fields of a stock item: its name, SKU, unit (fixed once it has stock history, which the server refuses to
- * change) and minimum, with Cancel and Save.
+ * change) and minimum, with Cancel and Save. Given `suppliers`, also who it is bought from: Supplier (or No
+ * Supplier), the Supplier's Reference and the Unit Cost, the item's first supplier's to start with; the one chosen
+ * becomes its first supplier and its other suppliers' prices are kept (Save waits for a unit cost).
  *
  * @example
- * <StockItemForm locale="en" item={item} onSubmit={save} onCancel={close} />
+ * <StockItemForm locale="en" item={item} suppliers={[{ id, name: "Têxteis Lda" }]} currency="EUR" onSubmit={save} onCancel={close} />
  */
-export function StockItemForm({ locale, item, onSubmit, onCancel }: StockItemFormProperties) {
+export function StockItemForm({
+  locale,
+  item,
+  suppliers,
+  currency = "EUR",
+  onSubmit,
+  onCancel,
+}: StockItemFormProperties) {
   const [unit, setUnit] = useState<StockUnit>(item?.unit ?? "meter");
   const [minimum, setMinimum] = useState<number | null>(item?.minimum ?? null);
+  const [first] = item?.suppliers ?? [];
+  const [supplierPartyId, setSupplierPartyId] = useState(first?.supplierPartyId ?? "");
+  const [reference, setReference] = useState(first?.reference ?? "");
+  const [unitCost, setUnitCost] = useState<number | null>(first ? first.unitCost.amount / 100 : null);
+  const choose = (chosen: string) => {
+    setSupplierPartyId(chosen);
+    const known = item?.suppliers.find((supplier) => supplier.supplierPartyId === chosen);
+    if (known) {
+      setReference(known.reference);
+      setUnitCost(known.unitCost.amount / 100);
+    }
+  };
+  /** The chosen supplier first, the item's others kept (its first one is the one the form changes). */
+  const supplierValues = (): StockItemSupplierValues[] => [
+    ...(supplierPartyId
+      ? [{ supplierPartyId, reference: reference.trim(), unitCostAmount: Math.round(unitCost! * 100) }]
+      : []),
+    ...(item?.suppliers ?? [])
+      .slice(1)
+      .filter((supplier) => supplier.supplierPartyId !== supplierPartyId)
+      .map((supplier) => ({
+        supplierPartyId: supplier.supplierPartyId,
+        reference: supplier.reference,
+        unitCostAmount: supplier.unitCost.amount,
+      })),
+  ];
   return (
     <form
       className={styles.form}
       onSubmit={(event) => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
-        onSubmit({ name: String(data.get("name")).trim(), sku: String(data.get("sku")).trim(), unit, minimum });
+        onSubmit({
+          name: String(data.get("name")).trim(),
+          sku: String(data.get("sku")).trim(),
+          unit,
+          minimum,
+          ...(suppliers ? { suppliers: supplierValues() } : {}),
+        });
       }}
     >
       <TextField
@@ -61,11 +116,46 @@ export function StockItemForm({ locale, item, onSubmit, onCancel }: StockItemFor
         suffix={unitSuffix(unit)}
         hint={say(STOCK_WORDS.item.minimumHint, locale)}
       />
+      {suppliers && (
+        <>
+          <Select
+            label={say(STOCK_WORDS.order.supplier, locale)}
+            value={supplierPartyId}
+            onChange={choose}
+            options={[
+              { value: "", label: say(STOCK_WORDS.item.noSupplier, locale) },
+              ...suppliers.map((supplier) => ({ value: supplier.id, label: supplier.name })),
+            ]}
+          />
+          {supplierPartyId && (
+            <>
+              <TextField
+                label={say(STOCK_WORDS.order.reference, locale)}
+                value={reference}
+                onChange={(event) => setReference(event.target.value)}
+                maxLength={REFERENCE_MAXIMUM_LENGTH}
+              />
+              <NumberField
+                label={say(STOCK_WORDS.item.unitCost, locale)}
+                words={numberWords(locale)}
+                locale={numberLocale(locale)}
+                value={unitCost}
+                onChange={setUnitCost}
+                min={0}
+                step={1}
+                decimals={2}
+                prefix={currencySymbol(currency, numberLocale(locale))}
+                hint={say(STOCK_WORDS.item.unitCostHint, locale)}
+              />
+            </>
+          )}
+        </>
+      )}
       <div className={styles.buttons}>
         <Button type="button" look="plain" onClick={onCancel}>
           {say(STOCK_WORDS.common.cancel, locale)}
         </Button>
-        <Button type="submit" look="primary">
+        <Button type="submit" look="primary" disabled={Boolean(supplierPartyId) && unitCost === null}>
           {say(STOCK_WORDS.common.save, locale)}
         </Button>
       </div>

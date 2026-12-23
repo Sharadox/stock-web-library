@@ -250,15 +250,25 @@ Client components; each action prop returns the interface's `ScreenAnswer` (`nul
 refused), shown at once, with a loader until it answers, taken back if refused, and a notification either way. They
 need the interface's `ToastProvider` above them.
 
-- **`stock-item-section`** `StockItemSection({ locale, items, warehouseName?, locationHref?, onCreate, onUpdate,
-onDelete? })`: the Items table (cards on phones) with on hand, reserved, free (Below Minimum), and where; Add Item,
-  Edit, Delete. `items` may be a promise (skeleton rows until it resolves). **`stock-item-form`** `StockItemForm`.
+- **`stock-item-section`** `StockItemSection({ locale, items, warehouseName?, locationHref?, suppliers?, currency?,
+onCreate, onUpdate, onDelete? })`: the Items table (cards on phones) with on hand, reserved, free (Below Minimum), and
+  where; Add Item, Edit, Delete. `items` may be a promise (skeleton rows until it resolves). With `suppliers`
+  (`{ id, name }`), Add and Edit also set who the item is bought from: Supplier (or No Supplier), the Supplier's
+  Reference and the Unit Cost (`currency`, `EUR` unless told), the one chosen becoming its first supplier, its others
+  kept; the values then carry `suppliers` as `stock-item-create` and `-update` take them. **`stock-item-form`**
+  `StockItemForm` (types `StockItemValues`, `StockItemSupplierValues`, `SupplierChoice`).
 - **`warehouse-section`** `WarehouseSection({ locale, warehouses, warehouseName?, labelHref?, locationHref?,
 onCreateWarehouse, onDeleteWarehouse?, onCreateLocation, onDeleteLocation? })`: Add Warehouse, then a
   **`warehouse-card`** `WarehouseCard` per warehouse with its locations, Add Location and Print Labels.
 - **`supplier-order-section`** `SupplierOrderSection({ locale, orders, supplierName, stockItems, locations,
-warehouseName?, onPlace, onCancel, onRecordArrival })`: tabs by state (Drafts, Arriving, Arrived, Canceled), a
-  **`supplier-order-card`** `SupplierOrderCard` per order with Place Order, Record Arrival and Cancel Order.
+warehouseName?, suppliers?, currency?, onCreate?, onUpdate?, onPlace, onCancel, onRecordArrival })`: tabs by state
+  (Drafts, Arriving, Arrived, Canceled), a **`supplier-order-card`** `SupplierOrderCard` per order with Edit (a draft,
+  with `onUpdate`), Place Order, Record Arrival and Cancel Order. With `onCreate` and `suppliers`, New Supplier Order
+  first: the **`supplier-order-form`** `SupplierOrderForm` (a supplier, the supplier's reference, lines of a stock
+  item, a quantity and a unit cost, the supplier's known price coming in by itself; Save as Draft or Place Order),
+  the new order shown at once with a loader (`onCreate({ supplierPartyId, reference?, lines, place })`), gone if
+  refused; Edit changes a draft's lines and reference the same way (`onUpdate({ supplierOrderId, reference, lines
+})`). `stockItems` may carry each item's `suppliers` (their prices).
 - **`arrival-form`** `ArrivalForm({ locale, lines, stockItems, locations, warehouseName?, onSubmit, onCancel })`:
   which line, how much (what it still waits for unless changed), and where, chosen or scanned from the location's QR
   label (`QrCodeScanner`, or the code typed).

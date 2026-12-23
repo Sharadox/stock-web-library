@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/stock-web-library`, newest first.
 
+## 0.1.6
+
+Supplier orders get a screen: New Supplier Order (a supplier, lines of stock items with quantities and unit costs, Save as Draft or Place Order) and Edit on drafts; the stock item form sets the item's supplier, reference and unit cost.
+
 ## 0.1.5
 
 Uses interface-web-library 0.5.4-development.56, money-web-library 0.1.4-development.17 and qr-code-web-library 0.1.4-development.17, so the platform installs one copy of each.

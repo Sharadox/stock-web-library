@@ -1,11 +1,18 @@
 import type { StockLocale } from "@sharadox/stock-web-library/stock-words/type";
-import type { StockUnit, StorageLocation, SupplierOrderLine } from "@sharadox/stock-web-library/stock/type";
+import type {
+  StockItemSupplier,
+  StockUnit,
+  StorageLocation,
+  SupplierOrderLine,
+} from "@sharadox/stock-web-library/stock/type";
 
 /** A stock item as the order screens name it. */
 export interface StockItemName {
   id: string;
   name: string;
   unit: StockUnit;
+  /** Its suppliers' prices, when known: a new order's line takes its supplier's unit cost from them. */
+  suppliers?: readonly StockItemSupplier[];
 }
 
 /** An arrival to record. */
