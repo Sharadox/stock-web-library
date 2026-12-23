@@ -251,15 +251,16 @@ refused), shown at once, with a loader until it answers, taken back if refused, 
 need the interface's `ToastProvider` above them.
 
 - **`stock-item-section`** `StockItemSection({ locale, items, warehouseName?, locationHref?, suppliers?, currency?,
-onCreate, onUpdate, onDelete? })`: the Items table (cards on phones) with on hand, reserved, free (Below Minimum), and
+onCreate, onUpdate, onDelete?, hideTitle? })`: the Items table (cards on phones) with on hand, reserved, free (Below Minimum), and
   where; Add Item, Edit, Delete. `items` may be a promise (skeleton rows until it resolves). With `suppliers`
   (`{ id, name }`), Add and Edit also set who the item is bought from: Supplier (or No Supplier), the Supplier's
   Reference and the Unit Cost (`currency`, `EUR` unless told), the one chosen becoming its first supplier, its others
   kept; the values then carry `suppliers` as `stock-item-create` and `-update` take them. **`stock-item-form`**
   `StockItemForm` (types `StockItemValues`, `StockItemSupplierValues`, `SupplierChoice`).
 - **`warehouse-section`** `WarehouseSection({ locale, warehouses, warehouseName?, labelHref?, locationHref?,
-onCreateWarehouse, onDeleteWarehouse?, onCreateLocation, onDeleteLocation? })`: Add Warehouse, then a
+onCreateWarehouse, onDeleteWarehouse?, onCreateLocation, onDeleteLocation?, hideTitle? })`: Add Warehouse, then a
   **`warehouse-card`** `WarehouseCard` per warehouse with its locations, Add Location and Print Labels.
+- The Items start by name, A to Z (the sort select shows it). `hideTitle` (both): no title of its own, under a section heading that already names it.
 - **`supplier-order-section`** `SupplierOrderSection({ locale, orders, supplierName, stockItems, locations,
 warehouseName?, suppliers?, currency?, onCreate?, onUpdate?, onPlace, onCancel, onRecordArrival })`: tabs by state
   (Drafts, Arriving, Arrived, Canceled), a **`supplier-order-card`** `SupplierOrderCard` per order with Edit (a draft,

@@ -19,4 +19,6 @@ export interface StockItemSectionProperties {
   onUpdate: (values: StockItemValues & { stockItemId: string }) => Promise<ScreenAnswer>;
   /** Deletes an item; without it there is no Delete. */
   onDelete?: (stockItemId: string) => Promise<ScreenAnswer>;
+  /** Draws the card without its own title, for a page whose section heading already says it. */
+  hideTitle?: boolean;
 }

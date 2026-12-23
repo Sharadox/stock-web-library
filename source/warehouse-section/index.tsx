@@ -16,7 +16,7 @@ import type { WarehouseSectionProperties } from "@sharadox/stock-web-library/war
 type Shown = Omit<WarehouseSectionProperties, "warehouses"> & { warehouses: readonly Warehouse[] | undefined };
 
 /** The section: Add Warehouse first, then one card per warehouse, or a skeleton while they are on their way. */
-function SectionView({ locale, warehouses, onCreateWarehouse, onDeleteWarehouse, ...card }: Shown) {
+function SectionView({ locale, warehouses, onCreateWarehouse, onDeleteWarehouse, hideTitle, ...card }: Shown) {
   const words = useMemo(
     () => ({
       done: say(STOCK_WORDS.common.saved, locale),
@@ -31,7 +31,7 @@ function SectionView({ locale, warehouses, onCreateWarehouse, onDeleteWarehouse,
   return (
     <div className={styles.section}>
       <Card
-        title={say(STOCK_WORDS.warehouse.warehouses, locale)}
+        title={hideTitle ? undefined : say(STOCK_WORDS.warehouse.warehouses, locale)}
         action={
           <Button
             look="secondary"

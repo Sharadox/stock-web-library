@@ -60,8 +60,9 @@ test("shows each item's stock on hand, reserved and free, below its minimum, and
   const empty = table().getByText("Foam").closest("tr")!;
   expect(within(empty).getByText("None in Stock")).toBeTruthy();
   expect(within(empty).queryByText("Below Minimum")).toBeNull();
-  fireEvent.click(table().getByRole("button", { name: /Name/ }));
   expect(table().getAllByRole("row")[1]!.textContent).toContain("Foam");
+  fireEvent.click(table().getByRole("button", { name: /Name/ }));
+  expect(table().getAllByRole("row")[1]!.textContent).toContain("Linen");
   fireEvent.click(screen.getByRole("button", { name: "Add Item" }));
   fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close" }));
 });
@@ -122,6 +123,27 @@ test("shows skeleton rows and no Add while the items are on their way, then the 
   cleanup();
   await act(async () => render(section({ items: Promise.resolve([]) })));
   expect(screen.getAllByText("No Items Yet").length).toBeGreaterThan(0);
+});
+
+test("hideTitle: under a section heading that already says it, the card has no title of its own", async () => {
+  await act(async () => render(section({ hideTitle: true })));
+  expect(screen.queryByRole("heading", { name: "Items" })).toBeNull();
+});
+
+// The sort select's value is the order the items are in, never its own label again ("Sort By" as label and value).
+test("the items are by name, A to Z, and the sort select says so; Z to A turns them round", async () => {
+  await act(async () => render(section({})));
+  const sort = screen.getByRole("combobox", { name: "Sort By" });
+  expect(sort.textContent).toBe("Name, Ascending");
+  const names = () =>
+    within(screen.getByRole("table"))
+      .getAllByRole("row")
+      .slice(1)
+      .map((row) => row.querySelector("strong")!.textContent);
+  const ascending = names();
+  expect(ascending).toEqual(ascending.toSorted((one, other) => one!.localeCompare(other!)));
+  fireEvent.click(within(screen.getByRole("table")).getByRole("button", { name: "Name" }));
+  expect(names()).toEqual(ascending.toReversed());
 });
 
 test("with suppliers to choose from, sets an item's supplier, its reference and unit cost, and keeps its others", async () => {

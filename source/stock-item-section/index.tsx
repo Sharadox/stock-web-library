@@ -22,6 +22,7 @@ import styles from "./index.module.scss";
 import type { StockItemValues } from "@sharadox/stock-web-library/stock-item-form/type";
 import type { StockItemSectionProperties } from "@sharadox/stock-web-library/stock-item-section/type";
 import type { StockItem } from "@sharadox/stock-web-library/stock/type";
+import type { DataTableSort } from "@sharadox/interface-web-library/data-table/type";
 
 type Shown = Omit<StockItemSectionProperties, "items"> & { items: readonly StockItem[] | undefined };
 
@@ -52,6 +53,7 @@ function SectionView({
   onCreate,
   onUpdate,
   onDelete,
+  hideTitle,
 }: Shown) {
   const words = useMemo(
     () => ({
@@ -91,10 +93,18 @@ function SectionView({
 
   const quantity = (item: StockItem, value: number) => formatQuantity(value, item.unit, locale);
   const pending = new Set(list.items.filter(({ pending }) => pending).map(({ item }) => item.id));
-  const rows = items === undefined ? undefined : list.items.map(({ item }) => edited[item.id] ?? item);
+  // By name, A to Z, from the start, so the phone's sort select says the order the items are in.
+  const [sort, setSort] = useState<DataTableSort>({ key: "name", direction: "ascending" });
+  const order = sort.direction === "ascending" ? 1 : -1;
+  const rows =
+    items === undefined
+      ? undefined
+      : list.items
+          .map(({ item }) => edited[item.id] ?? item)
+          .toSorted((first, second) => first.name.localeCompare(second.name) * order);
   return (
     <Card
-      title={say(STOCK_WORDS.item.items, locale)}
+      title={hideTitle ? undefined : say(STOCK_WORDS.item.items, locale)}
       action={
         <Button look="secondary" icon="plus" disabled={items === undefined} onClick={() => setEditing("")}>
           {say(STOCK_WORDS.item.add, locale)}
@@ -107,12 +117,13 @@ function SectionView({
         identify={(item) => item.id}
         words={tableWords(locale)}
         primary="name"
+        sort={sort}
+        onSortChange={setSort}
         columns={[
           {
             key: "name",
             label: say(STOCK_WORDS.item.name, locale),
             sortable: true,
-            compare: (first, second) => first.name.localeCompare(second.name),
             cell: (item) => (
               <span className={pending.has(item.id) ? `${styles.name} ${styles.pending}` : styles.name}>
                 <strong>{item.name}</strong>

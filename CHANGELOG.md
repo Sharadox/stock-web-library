@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/stock-web-library`, newest first.
 
+## 0.1.7
+
+StockItemSection and WarehouseSection take hideTitle, for a page whose section heading already names them. The Items table starts by name, A to Z, and its sort select says so (it said Sort By as its label and its value).
+
 ## 0.1.6
 
 Supplier orders get a screen: New Supplier Order (a supplier, lines of stock items with quantities and unit costs, Save as Draft or Place Order) and Edit on drafts; the stock item form sets the item's supplier, reference and unit cost.
