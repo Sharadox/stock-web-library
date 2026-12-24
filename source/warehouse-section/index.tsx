@@ -52,22 +52,17 @@ function SectionView({ locale, warehouses, onCreateWarehouse, onDeleteWarehouse,
             onSubmit={async (event) => {
               event.preventDefault();
               const identifier = String(new FormData(event.currentTarget).get("identifier")).trim();
-              // One already listed never reaches the server: its identifier is taken.
+              // One already listed isn't shown twice, yet the server decides: its refusal shows on the field and as a
+              // notification.
               let answer = null as ScreenAnswer;
-              let sent = false;
               setError(null);
               setSaving(true);
               const done = await list.add({ id: "", identifier, addressId: null, locations: [] }, () =>
                 run(
-                  async () => {
-                    sent = true;
-                    return (answer = await onCreateWarehouse({ identifier }));
-                  },
+                  async () => (answer = await onCreateWarehouse({ identifier })),
                   say(STOCK_WORDS.common.added, locale),
                 ),
               );
-              // Taken without asking: said on the field and as a notification, as the server's refusal would be.
-              if (!done && !sent) await run(async () => (answer = { reason: "identifier-taken" }));
               setSaving(false);
               if (done) setAdding(false);
               else setError(answer && explainStockRefusal(answer, locale));

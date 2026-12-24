@@ -270,8 +270,8 @@ onCreate, onUpdate, onDelete?, hideTitle? })`: the Items table (cards on phones)
 - **`warehouse-section`** `WarehouseSection({ locale, warehouses, warehouseName?, labelHref?, locationHref?,
 onCreateWarehouse, onDeleteWarehouse?, onCreateLocation, onDeleteLocation?, hideTitle? })`: Add Warehouse, then a
   **`warehouse-card`** `WarehouseCard` per warehouse with its locations, Add Location and Print Labels. An identifier
-  or a code already listed is refused without asking the server, on its field and as a notification, as the server's
-  refusal would be.
+  or a code already listed is never shown twice, yet still goes to the server, whose refusal shows on its field and as
+  a notification.
 - The Items start by name, A to Z (the sort select shows it). `hideTitle` (both): no title of its own, under a section heading that already names it.
 - **`supplier-order-section`** `SupplierOrderSection({ locale, orders, supplierName, stockItems, locations,
 warehouseName?, suppliers?, currency?, onCreate?, onUpdate?, onPlace, onCancel, onRecordArrival })`: tabs by state

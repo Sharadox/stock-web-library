@@ -106,10 +106,7 @@ function SectionView({
       );
     // An SKU already listed isn't shown twice, yet the server still decides: its refusal (`sku-taken`) shows on the
     // field and as a notification, never a Save that does nothing.
-    if (!item)
-      done = list.items.some((shown) => skuKey(shown.item) === values.sku.toLowerCase())
-        ? await create()
-        : await list.add(draft(values), create);
+    if (!item) done = await list.add(draft(values), create);
     else {
       setEdited((shown) => ({
         ...shown,
