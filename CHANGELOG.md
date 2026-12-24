@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/stock-web-library`, newest first.
 
+## 0.1.12
+
+Adding a warehouse identifier or location code already listed asks the server (no second row), whose refusal shows on its field and as a notification; built with interface-web-library 0.5.8-development.69.
+
 ## 0.1.11
 
 Add Item with an SKU another item already has asks the server, so its refusal shows on SKU and as a notification; a warehouse identifier or location code already listed is refused on its field and as a notification.

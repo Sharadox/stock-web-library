@@ -99,9 +99,9 @@ export function WarehouseCard({
             onSubmit={async (event) => {
               event.preventDefault();
               const code = String(new FormData(event.currentTarget).get("code")).trim().toUpperCase();
-              // One already listed never reaches the server: its code is taken (said as the server would).
+              // One already listed isn't shown twice, yet the server decides: its refusal shows on the field and as a
+              // notification.
               let answer = null as ScreenAnswer;
-              let sent = false;
               setError(null);
               setSaving(true);
               const shown: StorageLocation = {
@@ -114,15 +114,10 @@ export function WarehouseCard({
               };
               const done = await locations.add(shown, () =>
                 run(
-                  async () => {
-                    sent = true;
-                    return (answer = await onCreateLocation({ warehouseId: warehouse.id, code }));
-                  },
+                  async () => (answer = await onCreateLocation({ warehouseId: warehouse.id, code })),
                   say(STOCK_WORDS.common.added, locale),
                 ),
               );
-              // Taken without asking: said on the field and as a notification, as the server's refusal would be.
-              if (!done && !sent) await run(async () => (answer = { reason: "code-taken" }));
               setSaving(false);
               if (done) setAdding(false);
               else setError(answer && words.explain(answer));

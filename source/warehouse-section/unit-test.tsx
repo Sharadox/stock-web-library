@@ -116,8 +116,9 @@ test("a refused warehouse or location keeps its form open as typed, the refusal 
   expect(identifier.value).toBe("store");
   expect(identifier.getAttribute("aria-invalid")).toBe("true");
   expect(screen.getAllByText("Another warehouse has that identifier.").length).toBeGreaterThan(0);
-  expect(onCreateWarehouse).not.toHaveBeenCalled();
-  // The server's own refusal shows on the field too.
+  // One already listed goes to the server too.
+  expect(onCreateWarehouse).toHaveBeenCalledWith({ identifier: "store" });
+  // Any other the server refuses shows on the field too.
   fireEvent.change(identifier, { target: { value: "store-2" } });
   await act(async () => fireEvent.submit(identifier.closest("form")!));
   expect(onCreateWarehouse).toHaveBeenCalledWith({ identifier: "store-2" });
@@ -155,18 +156,10 @@ test("a warehouse or location that failed to reach the server keeps its form ope
   expect(screen.getByRole("textbox", { name: "Code" }).getAttribute("aria-invalid")).toBeNull();
 });
 
-test("a location code already listed is taken, without asking the server", async () => {
-  const onCreateLocation = vi.fn(async () => null);
-  render(section({ onCreateLocation }));
-  fireEvent.click(card("WORKSHOP").getByRole("button", { name: "Add Location" }));
-  fireEvent.change(screen.getByRole("textbox", { name: "Code" }), { target: { value: "f-01" } });
-  await act(async () => fireEvent.submit(screen.getByRole("textbox", { name: "Code" }).closest("form")!));
-  expect(onCreateLocation).not.toHaveBeenCalled();
-  expect(screen.getByRole("textbox", { name: "Code" }).getAttribute("aria-invalid")).toBe("true");
-});
-
-test("a warehouse identifier or location code already listed shows on its field and as a notification", async () => {
-  render(section({}));
+test("a warehouse identifier or location code already listed still asks the server: its refusal shows on its field and as a notification", async () => {
+  const onCreateWarehouse = vi.fn(async () => ({ reason: "identifier-taken" }));
+  const onCreateLocation = vi.fn(async () => ({ reason: "code-taken" }));
+  render(section({ onCreateWarehouse, onCreateLocation }));
   // The notifications: the alerts outside the field being refused.
   const notifications = (field: HTMLElement) =>
     screen
@@ -177,12 +170,16 @@ test("a warehouse identifier or location code already listed shows on its field 
   const identifier = screen.getByRole("textbox", { name: "Identifier" });
   fireEvent.change(identifier, { target: { value: "store" } });
   await act(async () => fireEvent.submit(identifier.closest("form")!));
+  expect(onCreateWarehouse).toHaveBeenCalledWith({ identifier: "store" });
   expect(identifier.getAttribute("aria-invalid")).toBe("true");
   expect(notifications(identifier)).toContain("Another warehouse has that identifier.");
+  // Listed once, never twice.
+  expect(screen.getAllByRole("heading", { name: "STORE" })).toHaveLength(1);
   fireEvent.click(card("WORKSHOP").getByRole("button", { name: "Add Location" }));
   const code = screen.getByRole("textbox", { name: "Code" });
   fireEvent.change(code, { target: { value: "f-01" } });
   await act(async () => fireEvent.submit(code.closest("form")!));
+  expect(onCreateLocation).toHaveBeenCalledWith({ warehouseId: "w1", code: "F-01" });
   expect(code.getAttribute("aria-invalid")).toBe("true");
   expect(notifications(code)).toContain(within(code.closest("form")!).getByRole("alert").textContent);
 });
