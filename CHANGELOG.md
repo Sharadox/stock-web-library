@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/stock-web-library`, newest first.
 
+## 0.1.13
+
+interface-web-library 0.5.9 (notifications above dialogs) and the builds using it.
+
 ## 0.1.12
 
 Adding a warehouse identifier or location code already listed asks the server (no second row), whose refusal shows on its field and as a notification; built with interface-web-library 0.5.8-development.69.
