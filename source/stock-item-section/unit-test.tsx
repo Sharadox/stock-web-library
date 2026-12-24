@@ -272,7 +272,9 @@ test("a refused add keeps the form open as typed, the refusal on its field, and 
   const reference = add.getByRole("textbox", { name: "Supplier's Reference" }) as HTMLInputElement;
   expect(reference.value).toBe("VL");
   expect(reference.getAttribute("aria-invalid")).toBe("true");
-  expect(add.getByRole("alert").textContent).toBe("A reference has up to 100 characters.");
+  // The field's refusal in the form (the notification shows in the dialog too, above it, outside the form).
+  const form = within(reference.closest("form")!);
+  expect(form.getByRole("alert").textContent).toBe("A reference has up to 100 characters.");
   expect(table().queryByText("Velvet")).toBeNull();
   // Sent again and done: the form closes.
   fireEvent.change(reference, { target: { value: "" } });
@@ -284,7 +286,7 @@ test("a refused add keeps the form open as typed, the refusal on its field, and 
     minimum: null,
     suppliers: [{ supplierPartyId: "p1", reference: "", unitCostAmount: 2450 }],
   });
-  expect(add.queryByRole("alert")).toBeNull();
+  expect(form.queryByRole("alert")).toBeNull();
   await act(async () => answer(null));
   expect(screen.queryByRole("textbox", { name: "Name" })).toBeNull();
 });
@@ -363,8 +365,9 @@ test("an add with an SKU another item already has still asks the server: its ref
   const sku = add.getByRole("textbox", { name: "SKU" }) as HTMLInputElement;
   expect(sku.value).toBe("lin");
   expect(sku.getAttribute("aria-invalid")).toBe("true");
-  expect(add.getByRole("alert").textContent).toBe("Another item has that SKU.");
-  const notifications = screen.getAllByRole("alert").filter((alert) => !screen.getByRole("dialog").contains(alert));
+  expect(within(sku.closest("form")!).getByRole("alert").textContent).toBe("Another item has that SKU.");
+  // The notification, outside the form (inside the dialog, above it), says it too.
+  const notifications = within(screen.getByRole("region", { name: "Communications" })).getAllByRole("alert");
   expect(notifications.map((alert) => alert.textContent)).toContain("Another item has that SKU.");
   // The item already listed stays once; no second row was shown at once.
   expect(table().getAllByText("LIN")).toHaveLength(1);
