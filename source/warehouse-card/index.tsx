@@ -51,7 +51,7 @@ export function WarehouseCard({
         </Button>
       )}
       {onDelete && (
-        <Button look="plain" icon="trash" disabled={pending} onClick={onDelete}>
+        <Button look="secondary" icon="trash" disabled={pending} onClick={onDelete}>
           {say(STOCK_WORDS.common.delete, locale)}
         </Button>
       )}
@@ -59,7 +59,7 @@ export function WarehouseCard({
   );
   return (
     <div className={pending ? styles.pending : undefined} aria-busy={pending || undefined}>
-      <Card title={name} description={null} action={buttons}>
+      <Card title={name} description={null} action={buttons} actionPlace="head">
         {locations.items.length === 0 ? (
           <p className={styles.none}>{say(STOCK_WORDS.warehouse.noLocations, locale)}</p>
         ) : (

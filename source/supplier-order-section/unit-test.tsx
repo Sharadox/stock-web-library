@@ -7,6 +7,25 @@ import type { SupplierOrderSectionProperties } from "@sharadox/stock-web-library
 import type { SupplierOrder, SupplierOrderLine } from "@sharadox/stock-web-library/stock/type";
 
 afterEach(cleanup);
+// Each card tells where its action sits and each button its look (the interface's classes are empty here).
+vi.mock("@sharadox/interface-web-library/card", async (original) => {
+  const { Card } = await original<typeof import("@sharadox/interface-web-library/card")>();
+  return {
+    Card: (properties: Parameters<typeof Card>[0]) => (
+      <div data-action-place={properties.actionPlace ?? "middle"}>
+        <Card {...properties} />
+      </div>
+    ),
+  };
+});
+vi.mock("@sharadox/interface-web-library/button", async (original) => {
+  const { Button } = await original<typeof import("@sharadox/interface-web-library/button")>();
+  return {
+    Button: (properties: Parameters<typeof Button>[0]) => (
+      <Button {...properties} data-look={properties.look ?? "primary"} />
+    ),
+  };
+});
 
 const money = (amount: number) => ({ amount, currency: "EUR" });
 const line = (id: string, stockItemId: string, quantity: number, arrivedQuantity = 0): SupplierOrderLine => ({
@@ -87,6 +106,17 @@ test("groups the orders by state in tabs, arriving first, with their lines, arri
   expect(card("PO-2026-0004").queryByRole("button")).toBeNull();
   tab(/Canceled/);
   expect(screen.getAllByText("No Supplier Orders").length).toBeGreaterThan(0);
+});
+
+test("the cards' actions and states sit on their heading's line; Cancel Order is a secondary button", () => {
+  render(section({ onCancel: vi.fn(async () => null) }));
+  tab(/Arriving/);
+  const places = [...document.querySelectorAll("[data-action-place]")].map((card) =>
+    card.getAttribute("data-action-place"),
+  );
+  expect(new Set(places)).toEqual(new Set(["head"]));
+  const cancels = screen.getAllByRole("button", { name: "Cancel Order" });
+  expect(cancels.map((button) => button.getAttribute("data-look"))).toEqual(cancels.map(() => "secondary"));
 });
 
 test("places a draft and cancels a placed order at once, after asking", async () => {

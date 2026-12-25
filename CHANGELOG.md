@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/stock-web-library`, newest first.
 
+## 0.2.0
+
+Cards keep their actions on the heading's line (interface Card actionPlace head): Add Item, New Supplier Order, Add Warehouse, a warehouse's Print Labels and Delete, an order's state; so the items table keeps the card's whole width. A warehouse's Delete and Cancel Order are secondary buttons. interface-web-library 0.6.0.
+
 ## 0.1.15
 
 One copy of each library: interface 0.5.11, money 0.1.10, qr-code 0.1.10, file 0.1.13.

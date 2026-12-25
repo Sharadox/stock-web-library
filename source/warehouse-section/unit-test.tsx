@@ -7,6 +7,25 @@ import type { WarehouseSectionProperties } from "@sharadox/stock-web-library/war
 import type { Warehouse } from "@sharadox/stock-web-library/stock/type";
 
 afterEach(cleanup);
+// Each card tells where its action sits and each button its look (the interface's classes are empty here).
+vi.mock("@sharadox/interface-web-library/card", async (original) => {
+  const { Card } = await original<typeof import("@sharadox/interface-web-library/card")>();
+  return {
+    Card: (properties: Parameters<typeof Card>[0]) => (
+      <div data-action-place={properties.actionPlace ?? "middle"}>
+        <Card {...properties} />
+      </div>
+    ),
+  };
+});
+vi.mock("@sharadox/interface-web-library/button", async (original) => {
+  const { Button } = await original<typeof import("@sharadox/interface-web-library/button")>();
+  return {
+    Button: (properties: Parameters<typeof Button>[0]) => (
+      <Button {...properties} data-look={properties.look ?? "primary"} />
+    ),
+  };
+});
 
 const workshop: Warehouse = {
   id: "w1",
@@ -43,6 +62,17 @@ test("shows each warehouse's card with its locations, labels and Print Labels", 
   expect(screen.getByText("7K3M9QXZ")).toBeTruthy();
   expect(screen.getAllByRole("link", { name: "Print Labels" })[0]!.getAttribute("href")).toBe("/en/stock/label/w1");
   expect(screen.getByText("No locations yet.")).toBeTruthy();
+});
+
+test("a card's actions sit on its heading's line, never beside its list; Delete is a secondary button", () => {
+  render(section({ onDeleteWarehouse: vi.fn(async () => null) }));
+  const places = [...document.querySelectorAll("[data-action-place]")].map((card) =>
+    card.getAttribute("data-action-place"),
+  );
+  expect(places.length).toBeGreaterThan(1);
+  expect(new Set(places)).toEqual(new Set(["head"]));
+  const removes = screen.getAllByRole("button", { name: "Delete" });
+  expect(removes.map((button) => button.getAttribute("data-look"))).toEqual(removes.map(() => "secondary"));
 });
 
 test("adds a warehouse and a location at once, and deletes both", async () => {

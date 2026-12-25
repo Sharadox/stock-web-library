@@ -86,6 +86,7 @@ export function SupplierOrderCard({
         title={order.number}
         description={description}
         action={<StatusBadge tone={TONE[state]}>{orderStateWords(state, locale)}</StatusBadge>}
+        actionPlace="head"
       >
         <ul className={styles.lines} aria-label={`${say(STOCK_WORDS.order.line, locale)} · ${order.number}`}>
           {order.lines.map((line) => {
@@ -117,7 +118,7 @@ export function SupplierOrderCard({
         {(canPlace || canEdit || canArrive || canCancel) && (
           <div className={styles.buttons}>
             {canCancel && (
-              <Button look="plain" disabled={pending} onClick={() => setDialog("cancel")}>
+              <Button look="secondary" disabled={pending} onClick={() => setDialog("cancel")}>
                 {say(STOCK_WORDS.order.cancel, locale)}
               </Button>
             )}
