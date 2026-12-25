@@ -1,6 +1,6 @@
 {
   "name": "@sharadox/stock-web-library",
-  "version": "0.1.17",
+  "version": "0.2.0",
   "description": "Stock for web applications: a catalogue of stock items, suppliers' prices, warehouses and storage locations, supplier orders, arrivals, stock movements and reservations.",
   "private": false,
   "license": "SEE LICENSE IN LICENSE.md",
@@ -72,7 +72,7 @@
   },
   "dependencies": {
     "@sharadox/database-web-library": "0.8.1-development.60",
-    "@sharadox/interface-web-library": "0.5.13-development.94",
+    "@sharadox/interface-web-library": "0.6.0-development.99",
     "@sharadox/money-web-library": "0.1.12-development.42",
     "@sharadox/qr-code-web-library": "0.1.12-development.42",
     "@sharadox/web-library": "0.12.1-development.75",
@@ -111,5 +111,10 @@
     "type": "git",
     "url": "git+https://github.com/Sharadox/stock-web-library.git"
   },
-  "homepage": "https://github.com/Sharadox/stock-web-library#readme"
+  "homepage": "https://github.com/Sharadox/stock-web-library#readme",
+  "pnpm": {
+    "overrides": {
+      "@sharadox/interface-web-library": "0.6.0-development.99"
+    }
+  }
 }

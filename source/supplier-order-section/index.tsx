@@ -1,7 +1,7 @@
 "use client";
 import { Suspense, use, useMemo, useState } from "react";
 import { Button } from "@sharadox/interface-web-library/button";
-import { Card } from "@sharadox/interface-web-library/card";
+import { Section, SectionAction } from "@sharadox/interface-web-library/section";
 import { Dialog } from "@sharadox/interface-web-library/dialog";
 import { EmptyState } from "@sharadox/interface-web-library/empty-state";
 import { SkeletonValue } from "@sharadox/interface-web-library/skeleton-value";
@@ -91,6 +91,7 @@ function SectionView({
   onPlace,
   onCancel,
   onRecordArrival,
+  hideTitle,
   ...card
 }: Shown) {
   const words = useMemo(
@@ -258,20 +259,15 @@ function SectionView({
     );
   };
   const creating = Boolean(onCreate && suppliers);
-  return (
-    <Card
-      title={say(STOCK_WORDS.order.orders, locale)}
-      description={say(STOCK_WORDS.order.ordersText, locale)}
-      {...(creating
-        ? {
-            action: (
-              <Button look="secondary" icon="plus" disabled={orders === undefined} onClick={() => open("")}>
-                {say(STOCK_WORDS.order.newOrder, locale)}
-              </Button>
-            ),
-          }
-        : {})}
-    >
+  const body = (
+    <>
+      {creating && (
+        <SectionAction>
+          <Button look="secondary" icon="plus" disabled={orders === undefined} onClick={() => open("")}>
+            {say(STOCK_WORDS.order.newOrder, locale)}
+          </Button>
+        </SectionAction>
+      )}
       <Dialog
         open={editing !== null}
         onClose={() => setEditing(null)}
@@ -314,7 +310,14 @@ function SectionView({
           }))}
         />
       )}
-    </Card>
+    </>
+  );
+  return hideTitle ? (
+    <div className={styles.section}>{body}</div>
+  ) : (
+    <Section title={say(STOCK_WORDS.order.orders, locale)} description={say(STOCK_WORDS.order.ordersText, locale)}>
+      {body}
+    </Section>
   );
 }
 

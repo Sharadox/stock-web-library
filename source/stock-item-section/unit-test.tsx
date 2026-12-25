@@ -1,12 +1,32 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
+import { Section } from "@sharadox/interface-web-library/section";
 import { ToastProvider } from "@sharadox/interface-web-library/toast";
 import { StockItemSection } from "@sharadox/stock-web-library/stock-item-section";
 import type { StockItemSectionProperties } from "@sharadox/stock-web-library/stock-item-section/type";
 import type { StockItem } from "@sharadox/stock-web-library/stock/type";
 
 afterEach(cleanup);
+// Each card tells where its action sits and each button its look (the interface's classes are empty here).
+vi.mock("@sharadox/interface-web-library/card", async (original) => {
+  const { Card } = await original<typeof import("@sharadox/interface-web-library/card")>();
+  return {
+    Card: (properties: Parameters<typeof Card>[0]) => (
+      <div data-action-place={properties.actionPlace ?? "middle"}>
+        <Card {...properties} />
+      </div>
+    ),
+  };
+});
+vi.mock("@sharadox/interface-web-library/button", async (original) => {
+  const { Button } = await original<typeof import("@sharadox/interface-web-library/button")>();
+  return {
+    Button: (properties: Parameters<typeof Button>[0]) => (
+      <Button {...properties} data-look={properties.look ?? "primary"} />
+    ),
+  };
+});
 
 const linen: StockItem = {
   id: "i1",
@@ -65,6 +85,30 @@ test("shows each item's stock on hand, reserved and free, below its minimum, and
   expect(table().getAllByRole("row")[1]!.textContent).toContain("Linen");
   fireEvent.click(screen.getByRole("button", { name: "Add Item" }));
   fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close" }));
+});
+
+test("the long columns (the name, where it is) wrap, so the table fits its card and nothing is cut", () => {
+  render(section({}));
+  const row = table().getByText("Linen").closest("tr")!;
+  expect(within(row).getByText("Workshop · F-03").closest("td")!.hasAttribute("data-wrap")).toBe(true);
+  expect(within(row).getByText("Linen").closest("td")!.hasAttribute("data-wrap")).toBe(true);
+});
+
+test("Add Item sits in its section heading's row, so the table keeps the card's whole width", async () => {
+  await act(async () => render(section({})));
+  const head = screen.getByRole("heading", { level: 2, name: "Items" }).closest("header")!;
+  expect(head.contains(screen.getByRole("button", { name: "Add Item" }))).toBe(true);
+  cleanup();
+  await act(async () =>
+    render(
+      <Section title="Items" description="What the company stocks." level={2}>
+        {section({ hideTitle: true })}
+      </Section>,
+    ),
+  );
+  expect(screen.getAllByRole("heading", { name: "Items" })).toHaveLength(1);
+  const outer = screen.getByRole("heading", { name: "Items" }).closest("header")!;
+  expect(outer.contains(screen.getByRole("button", { name: "Add Item" }))).toBe(true);
 });
 
 test("adds an item at once, then edits and deletes, each told to the server", async () => {
