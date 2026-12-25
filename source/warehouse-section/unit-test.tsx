@@ -261,10 +261,15 @@ test("a warehouse identifier or location code already listed still asks the serv
   expect(notifications(code)).toContain(within(code.closest("form")!).getByRole("alert").textContent);
 });
 
-test("a warehouse's head buttons keep their words as their names and as tips, for a narrow card that shows only icons", async () => {
+test("a warehouse's head buttons are one row whose words never wrap: too narrow, they show only their icons, their words still their names and their tips", async () => {
   await act(async () => render(section({})));
   for (const name of ["Show Locations", "Print Labels"]) {
     const button = screen.getAllByRole(name === "Print Labels" ? "link" : "button", { name })[0]!;
-    expect(button.getAttribute("title")).toBe(name);
+    expect(button.hasAttribute("data-button-icon")).toBe(true);
+    // The group's own tip says the words, never the browser's title on top of it.
+    expect(button.hasAttribute("title")).toBe(false);
+    const group = button.closest("[data-button-group]")!;
+    expect(group).not.toBeNull();
+    expect(group.hasAttribute("data-wrap")).toBe(false);
   }
 });

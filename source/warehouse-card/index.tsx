@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ActionMenu } from "@sharadox/interface-web-library/action-menu";
 import { Button } from "@sharadox/interface-web-library/button";
+import { ButtonGroup } from "@sharadox/interface-web-library/button-group";
 import { Card } from "@sharadox/interface-web-library/card";
 import { useOptimisticList } from "@sharadox/interface-web-library/optimistic-list";
 import { useScreenAction } from "@sharadox/interface-web-library/screen-action";
@@ -51,23 +52,22 @@ export function WarehouseCard({
   const count = locations.items.length;
   const toggle = say(opened ? STOCK_WORDS.warehouse.hideLocations : STOCK_WORDS.warehouse.showLocations, locale);
   const print = say(STOCK_WORDS.warehouse.printLabels, locale);
-  // On a narrow card the buttons show only their icons, so all three keep one row: their words stay their names
-  // (hidden to the eye) and their tips.
+  // One row whose words never wrap: on a card too narrow for them the buttons show only their icons, so all three
+  // keep the row, their words staying their names (hidden to the eye) and their tips (the interface's ButtonGroup).
   const buttons = (
-    <div className={styles.buttons}>
+    <ButtonGroup>
       <Button
         look="secondary"
         icon={opened ? "chevron-up" : "chevron-down"}
         aria-expanded={opened}
         aria-controls={panelId}
-        title={toggle}
         onClick={() => setOpened(!opened)}
       >
-        <span className={styles.word}>{toggle}</span>
+        {toggle}
       </Button>
       {labelHref && (
-        <Button look="secondary" icon="qr-code" href={labelHref(warehouse)} arrow={false} title={print}>
-          <span className={styles.word}>{print}</span>
+        <Button look="secondary" icon="qr-code" href={labelHref(warehouse)} arrow={false}>
+          {print}
         </Button>
       )}
       {onDelete && (
@@ -85,14 +85,14 @@ export function WarehouseCard({
           ]}
         />
       )}
-    </div>
+    </ButtonGroup>
   );
   const wanted = search.trim().toLowerCase();
   const shown = locations.items.filter(
     ({ item }) => item.code.toLowerCase().includes(wanted) || item.labelCode.toLowerCase().includes(wanted),
   );
   return (
-    <div className={pending ? `${styles.frame} ${styles.pending}` : styles.frame} aria-busy={pending || undefined}>
+    <div className={pending ? styles.pending : undefined} aria-busy={pending || undefined}>
       <Card
         title={name}
         description={`${count} ${say(count === 1 ? STOCK_WORDS.warehouse.location : STOCK_WORDS.warehouse.locations, locale)}`}

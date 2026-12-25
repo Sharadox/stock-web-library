@@ -1,9 +1,5 @@
 @use "style/stock" as *;
 
-/* The card's width decides (container query): below 340 px (a 320 px phone) its head buttons show only their icons; wider, their words fit on one row. */
-.frame {
-  container-type: inline-size;
-}
 .buttons {
   display: flex;
   flex-wrap: nowrap;
@@ -80,14 +76,4 @@
 }
 .pending {
   opacity: 0.6;
-}
-@container (max-width: 339.98px) {
-  .word {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
 }
