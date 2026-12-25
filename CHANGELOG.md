@@ -4,7 +4,7 @@ What changed in each version of `@sharadox/stock-web-library`, newest first.
 
 ## 0.2.0
 
-Cards keep their actions on the heading's line (interface Card actionPlace head): Add Item, New Supplier Order, Add Warehouse, a warehouse's Print Labels and Delete, an order's state; so the items table keeps the card's whole width. A warehouse's Delete and Cancel Order are secondary buttons. interface-web-library 0.6.0. Then development's 0.1.16 (below) folded in.
+Each section is an interface Section with its Add in its heading's row (or the page section's, `hideTitle`), never alone in a card; no card around the supplier orders' cards (`hideTitle` added). A warehouse is closed at first and opens to a searchable compact table of its locations, each row's Delete in its More menu, the warehouse's Delete in its own. Cards keep their actions on the heading's line (interface Card actionPlace head): Add Item, New Supplier Order, Add Warehouse, a warehouse's Print Labels and Delete, an order's state; so the items table keeps the card's whole width. A warehouse's Delete and Cancel Order are secondary buttons. interface-web-library 0.6.0. Then development's 0.1.16 (below) folded in.
 
 ## 0.1.16
 

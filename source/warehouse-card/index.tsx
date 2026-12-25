@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
+import { ActionMenu } from "@sharadox/interface-web-library/action-menu";
 import { Button } from "@sharadox/interface-web-library/button";
 import { Card } from "@sharadox/interface-web-library/card";
 import { useOptimisticList } from "@sharadox/interface-web-library/optimistic-list";
@@ -13,9 +14,10 @@ import type { WarehouseCardProperties } from "@sharadox/stock-web-library/wareho
 import type { ScreenAnswer } from "@sharadox/interface-web-library/screen-action/type";
 
 /**
- * One warehouse's card: its name, Print Labels and Delete, its storage locations (each with its label's code, a link
- * to its page and Delete), and Add Location. An added location shows at once and a deleted one goes at once, with a
- * loader until the server answers, taken back if refused.
+ * One warehouse's card, closed at first: its name, how many locations, Show Locations, Print Labels and a More menu
+ * (Delete). Opened, a search and a compact table of its storage locations (the code, a link to its page; its label's
+ * code; a row's More menu with Delete), then Add Location. An added location shows at once and a deleted one goes at
+ * once, with a loader until the server answers, taken back if refused.
  *
  * @example
  * <WarehouseCard locale="en" warehouse={warehouse} words={words} onCreateLocation={create} onDeleteLocation={remove} />
@@ -35,6 +37,8 @@ export function WarehouseCard({
   const run = useScreenAction(words);
   const locations = useOptimisticList(warehouse.locations, (location) => location.code);
   const [adding, setAdding] = useState(false);
+  const [opened, setOpened] = useState(false);
+  const [search, setSearch] = useState("");
   // The server answering Add Location, and its refusal's words, shown on the field with everything typed kept.
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -43,55 +47,124 @@ export function WarehouseCard({
     setAdding(shown);
   };
   const name = warehouseName(warehouse.identifier);
+  const panelId = `warehouse-${warehouse.identifier}-locations`;
+  const count = locations.items.length;
   const buttons = (
     <div className={styles.buttons}>
+      <Button
+        look="secondary"
+        icon={opened ? "chevron-up" : "chevron-down"}
+        aria-expanded={opened}
+        aria-controls={panelId}
+        onClick={() => setOpened(!opened)}
+      >
+        {say(opened ? STOCK_WORDS.warehouse.hideLocations : STOCK_WORDS.warehouse.showLocations, locale)}
+      </Button>
       {labelHref && (
         <Button look="secondary" icon="qr-code" href={labelHref(warehouse)} arrow={false}>
           {say(STOCK_WORDS.warehouse.printLabels, locale)}
         </Button>
       )}
       {onDelete && (
-        <Button look="secondary" icon="trash" disabled={pending} onClick={onDelete}>
-          {say(STOCK_WORDS.common.delete, locale)}
-        </Button>
+        <ActionMenu
+          label={`${say(STOCK_WORDS.warehouse.more, locale)} ${name}`}
+          items={[
+            {
+              key: "delete",
+              label: say(STOCK_WORDS.common.delete, locale),
+              icon: "trash",
+              tone: "danger",
+              disabled: pending,
+              onSelect: onDelete,
+            },
+          ]}
+        />
       )}
     </div>
   );
+  const wanted = search.trim().toLowerCase();
+  const shown = locations.items.filter(
+    ({ item }) => item.code.toLowerCase().includes(wanted) || item.labelCode.toLowerCase().includes(wanted),
+  );
   return (
     <div className={pending ? styles.pending : undefined} aria-busy={pending || undefined}>
-      <Card title={name} description={null} action={buttons} actionPlace="head">
-        {locations.items.length === 0 ? (
-          <p className={styles.none}>{say(STOCK_WORDS.warehouse.noLocations, locale)}</p>
-        ) : (
-          <ul className={styles.locations} aria-label={`${say(STOCK_WORDS.warehouse.locations, locale)} · ${name}`}>
-            {locations.items.map(({ item, pending: moving }) => (
-              <li key={item.code} className={moving ? `${styles.location} ${styles.pending}` : styles.location}>
-                <span className={styles.code}>
-                  {locationHref && item.id ? (
-                    <Link href={locationHref(item)}>{item.code}</Link>
-                  ) : (
-                    <strong>{item.code}</strong>
-                  )}
-                  <small>{item.labelCode}</small>
-                </span>
-                {onDeleteLocation && (
-                  <Button
-                    look="plain"
-                    icon="trash"
-                    disabled={moving || !item.id}
-                    aria-label={`${say(STOCK_WORDS.common.delete, locale)} ${item.code}`}
-                    onClick={() =>
-                      void locations.remove(item.code, () =>
-                        run(() => onDeleteLocation(item.id), say(STOCK_WORDS.common.deleted, locale)),
-                      )
-                    }
-                  >
-                    {say(STOCK_WORDS.common.delete, locale)}
-                  </Button>
+      <Card
+        title={name}
+        description={`${count} ${say(count === 1 ? STOCK_WORDS.warehouse.location : STOCK_WORDS.warehouse.locations, locale)}`}
+        action={buttons}
+        actionPlace="head"
+      >
+        {opened && (
+          <div id={panelId} className={styles.panel}>
+            {count === 0 ? (
+              <p className={styles.none}>{say(STOCK_WORDS.warehouse.noLocations, locale)}</p>
+            ) : (
+              <>
+                <TextField
+                  type="search"
+                  label={say(STOCK_WORDS.warehouse.searchLocations, locale)}
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                />
+                {shown.length === 0 ? (
+                  <p className={styles.none}>{say(STOCK_WORDS.warehouse.noMatch, locale)}</p>
+                ) : (
+                  <table className={styles.table}>
+                    <caption className={styles.caption}>
+                      {`${say(STOCK_WORDS.warehouse.locations, locale)} · ${name}`}
+                    </caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">{say(STOCK_WORDS.warehouse.code, locale)}</th>
+                        <th scope="col">{say(STOCK_WORDS.warehouse.label, locale)}</th>
+                        <th scope="col" className={styles.actions}>
+                          <span className={styles.caption}>{say(STOCK_WORDS.warehouse.actions, locale)}</span>
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {shown.map(({ item, pending: moving }) => (
+                        <tr
+                          key={item.code}
+                          className={moving ? styles.pending : undefined}
+                          aria-busy={moving || undefined}
+                        >
+                          <td className={styles.code}>
+                            {locationHref && item.id ? (
+                              <Link href={locationHref(item)}>{item.code}</Link>
+                            ) : (
+                              <strong>{item.code}</strong>
+                            )}
+                          </td>
+                          <td className={styles.label}>{item.labelCode}</td>
+                          <td className={styles.actions}>
+                            {onDeleteLocation && (
+                              <ActionMenu
+                                label={`${say(STOCK_WORDS.warehouse.more, locale)} ${item.code}`}
+                                items={[
+                                  {
+                                    key: "delete",
+                                    label: say(STOCK_WORDS.common.delete, locale),
+                                    icon: "trash",
+                                    tone: "danger",
+                                    disabled: moving || !item.id,
+                                    onSelect: () =>
+                                      void locations.remove(item.code, () =>
+                                        run(() => onDeleteLocation(item.id), say(STOCK_WORDS.common.deleted, locale)),
+                                      ),
+                                  },
+                                ]}
+                              />
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 )}
-              </li>
-            ))}
-          </ul>
+              </>
+            )}
+          </div>
         )}
         {adding ? (
           <form
@@ -147,9 +220,11 @@ export function WarehouseCard({
             </div>
           </form>
         ) : (
-          <Button look="secondary" icon="plus" disabled={pending || !warehouse.id} onClick={() => open(true)}>
-            {say(STOCK_WORDS.warehouse.addLocation, locale)}
-          </Button>
+          opened && (
+            <Button look="secondary" icon="plus" disabled={pending || !warehouse.id} onClick={() => open(true)}>
+              {say(STOCK_WORDS.warehouse.addLocation, locale)}
+            </Button>
+          )
         )}
       </Card>
     </div>

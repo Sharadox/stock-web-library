@@ -3,6 +3,7 @@ import { Suspense, use, useMemo, useState } from "react";
 import { Button } from "@sharadox/interface-web-library/button";
 import { Card } from "@sharadox/interface-web-library/card";
 import { EmptyState } from "@sharadox/interface-web-library/empty-state";
+import { Section, SectionAction } from "@sharadox/interface-web-library/section";
 import { SkeletonValue } from "@sharadox/interface-web-library/skeleton-value";
 import { TextField } from "@sharadox/interface-web-library/text-field";
 import { useOptimisticList } from "@sharadox/interface-web-library/optimistic-list";
@@ -16,7 +17,10 @@ import type { WarehouseSectionProperties } from "@sharadox/stock-web-library/war
 
 type Shown = Omit<WarehouseSectionProperties, "warehouses"> & { warehouses: readonly Warehouse[] | undefined };
 
-/** The section: Add Warehouse first, then one card per warehouse, or a skeleton while they are on their way. */
+/**
+ * The section: Add Warehouse in its heading's row (its own, or the page section's around it with `hideTitle`), then one
+ * card per warehouse, or a skeleton while they are on their way.
+ */
 function SectionView({ locale, warehouses, onCreateWarehouse, onDeleteWarehouse, hideTitle, ...card }: Shown) {
   const words = useMemo(
     () => ({
@@ -36,19 +40,15 @@ function SectionView({ locale, warehouses, onCreateWarehouse, onDeleteWarehouse,
     setError(null);
     setAdding(shown);
   };
-  return (
-    <div className={styles.section}>
-      <Card
-        title={hideTitle ? undefined : say(STOCK_WORDS.warehouse.warehouses, locale)}
-        description={hideTitle ? undefined : say(STOCK_WORDS.warehouse.warehousesText, locale)}
-        actionPlace="head"
-        action={
-          <Button look="secondary" icon="plus" disabled={warehouses === undefined || adding} onClick={() => open(true)}>
-            {say(STOCK_WORDS.warehouse.add, locale)}
-          </Button>
-        }
-      >
-        {adding && (
+  const body = (
+    <>
+      <SectionAction>
+        <Button look="secondary" icon="plus" disabled={warehouses === undefined || adding} onClick={() => open(true)}>
+          {say(STOCK_WORDS.warehouse.add, locale)}
+        </Button>
+      </SectionAction>
+      {adding && (
+        <Card>
           <form
             className={styles.form}
             onSubmit={async (event) => {
@@ -93,20 +93,20 @@ function SectionView({ locale, warehouses, onCreateWarehouse, onDeleteWarehouse,
               </Button>
             </div>
           </form>
-        )}
-        {warehouses === undefined ? (
-          <SkeletonValue width="24ch" label={say(STOCK_WORDS.common.loading, locale)} />
-        ) : (
-          list.items.length === 0 && (
-            <EmptyState
-              compact
-              icon="package"
-              title={say(STOCK_WORDS.warehouse.noWarehouses, locale)}
-              description={say(STOCK_WORDS.warehouse.noWarehousesText, locale)}
-            />
-          )
-        )}
-      </Card>
+        </Card>
+      )}
+      {warehouses === undefined ? (
+        <SkeletonValue width="24ch" label={say(STOCK_WORDS.common.loading, locale)} />
+      ) : (
+        list.items.length === 0 && (
+          <EmptyState
+            compact
+            icon="package"
+            title={say(STOCK_WORDS.warehouse.noWarehouses, locale)}
+            description={say(STOCK_WORDS.warehouse.noWarehousesText, locale)}
+          />
+        )
+      )}
       {list.items.map(({ item, pending }) => (
         <WarehouseCard
           key={item.identifier}
@@ -124,7 +124,17 @@ function SectionView({ locale, warehouses, onCreateWarehouse, onDeleteWarehouse,
           {...card}
         />
       ))}
-    </div>
+    </>
+  );
+  return hideTitle ? (
+    <div className={styles.section}>{body}</div>
+  ) : (
+    <Section
+      title={say(STOCK_WORDS.warehouse.warehouses, locale)}
+      description={say(STOCK_WORDS.warehouse.warehousesText, locale)}
+    >
+      {body}
+    </Section>
   );
 }
 
@@ -134,8 +144,9 @@ function LoadedSection({ warehouses, ...properties }: WarehouseSectionProperties
 }
 
 /**
- * The stock's Warehouses and Locations: Add Warehouse first, then one card per warehouse with its storage locations,
- * Add Location, and Print Labels (its label sheet). Additions show at once and deletions go at once, with a loader
+ * The stock's Warehouses and Locations: Add Warehouse in the section heading's row, then one card per warehouse, closed
+ * at first, opening to a searchable compact table of its storage locations, Add Location, and Print Labels (its label
+ * sheet). Additions show at once and deletions go at once, with a loader
  * until the server answers, taken back if refused (a warehouse or location with stock history stays), with a
  * notification either way.
  *

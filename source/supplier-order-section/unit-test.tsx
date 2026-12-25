@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
+import { Section } from "@sharadox/interface-web-library/section";
 import { ToastProvider } from "@sharadox/interface-web-library/toast";
 import { SupplierOrderSection } from "@sharadox/stock-web-library/supplier-order-section";
 import type { SupplierOrderSectionProperties } from "@sharadox/stock-web-library/supplier-order-section/type";
@@ -108,9 +109,15 @@ test("groups the orders by state in tabs, arriving first, with their lines, arri
   expect(screen.getAllByText("No Supplier Orders").length).toBeGreaterThan(0);
 });
 
-test("the cards' actions and states sit on their heading's line; Cancel Order is a secondary button", () => {
-  render(section({ onCancel: vi.fn(async () => null) }));
+test("no card around the orders' cards: New Supplier Order in the section heading's row; Cancel Order is secondary", async () => {
+  await act(async () =>
+    render(section({ onCancel: vi.fn(async () => null), suppliers: [], onCreate: vi.fn(async () => null) })),
+  );
   tab(/Arriving/);
+  const head = screen.getByRole("heading", { level: 2, name: "Supplier Orders" }).closest("header")!;
+  expect(head.contains(screen.getByRole("button", { name: "New Supplier Order" }))).toBe(true);
+  for (const card of document.querySelectorAll("[data-card]"))
+    expect(card.parentElement!.closest("[data-card]")).toBeNull();
   const places = [...document.querySelectorAll("[data-action-place]")].map((card) =>
     card.getAttribute("data-action-place"),
   );
@@ -383,4 +390,17 @@ test("an arrival refused for something else, or that failed, keeps its form open
   await act(async () => fireEvent.click(dialog.getByRole("button", { name: "Record" })));
   expect(dialog.getByRole("spinbutton", { name: "Quantity" }).getAttribute("aria-invalid")).toBeNull();
   expect(screen.getByRole("dialog", { name: "Record an Arrival · PO-2026-0003" })).toBeTruthy();
+});
+
+test("hideTitle: under a page section that names it, New Supplier Order goes to that section's heading row", async () => {
+  await act(async () =>
+    render(
+      <Section title="Supplier Orders" description="What the company ordered.">
+        {section({ hideTitle: true, suppliers: [], onCreate: vi.fn(async () => null) })}
+      </Section>,
+    ),
+  );
+  expect(screen.getAllByRole("heading", { name: "Supplier Orders" })).toHaveLength(1);
+  const head = screen.getByRole("heading", { name: "Supplier Orders" }).closest("header")!;
+  expect(head.contains(screen.getByRole("button", { name: "New Supplier Order" }))).toBe(true);
 });

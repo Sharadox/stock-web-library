@@ -1,32 +1,13 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
+import { Section } from "@sharadox/interface-web-library/section";
 import { ToastProvider } from "@sharadox/interface-web-library/toast";
 import { WarehouseSection } from "@sharadox/stock-web-library/warehouse-section";
 import type { WarehouseSectionProperties } from "@sharadox/stock-web-library/warehouse-section/type";
 import type { Warehouse } from "@sharadox/stock-web-library/stock/type";
 
 afterEach(cleanup);
-// Each card tells where its action sits and each button its look (the interface's classes are empty here).
-vi.mock("@sharadox/interface-web-library/card", async (original) => {
-  const { Card } = await original<typeof import("@sharadox/interface-web-library/card")>();
-  return {
-    Card: (properties: Parameters<typeof Card>[0]) => (
-      <div data-action-place={properties.actionPlace ?? "middle"}>
-        <Card {...properties} />
-      </div>
-    ),
-  };
-});
-vi.mock("@sharadox/interface-web-library/button", async (original) => {
-  const { Button } = await original<typeof import("@sharadox/interface-web-library/button")>();
-  return {
-    Button: (properties: Parameters<typeof Button>[0]) => (
-      <Button {...properties} data-look={properties.look ?? "primary"} />
-    ),
-  };
-});
-
 const workshop: Warehouse = {
   id: "w1",
   identifier: "workshop",
@@ -53,84 +34,147 @@ const section = (properties: Partial<WarehouseSectionProperties>) => (
     />
   </ToastProvider>
 );
-const card = (name: string) => within(screen.getByRole("heading", { name }).closest("div")!.parentElement!);
+const card = (name: string) => within(screen.getByRole("heading", { name }).closest("[data-card]")!);
+const showLocations = (name: string) =>
+  act(async () => fireEvent.click(card(name).getByRole("button", { name: "Show Locations" })));
+const menu = async (label: string, item: string) => {
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: label })));
+  await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: item })));
+};
 
-test("shows each warehouse's card with its locations, labels and Print Labels", () => {
-  render(section({}));
-  expect(screen.getByRole("heading", { name: "Warehouses and Locations" })).toBeTruthy();
-  expect(screen.getByRole("link", { name: "F-01" }).getAttribute("href")).toBe("/en/stock/location/7K3M9QXZ");
-  expect(screen.getByText("7K3M9QXZ")).toBeTruthy();
-  expect(screen.getAllByRole("link", { name: "Print Labels" })[0]!.getAttribute("href")).toBe("/en/stock/label/w1");
-  expect(screen.getByText("No locations yet.")).toBeTruthy();
-});
-
-test("a card's actions sit on its heading's line, never beside its list; Delete is a secondary button", () => {
-  render(section({ onDeleteWarehouse: vi.fn(async () => null) }));
-  const places = [...document.querySelectorAll("[data-action-place]")].map((card) =>
-    card.getAttribute("data-action-place"),
+test("Add Warehouse sits in the page section's heading row, never alone in a card", async () => {
+  await act(async () =>
+    render(
+      <Section title="Warehouses and Locations" description="Where stock is kept.">
+        {section({ hideTitle: true })}
+      </Section>,
+    ),
   );
-  expect(places.length).toBeGreaterThan(1);
-  expect(new Set(places)).toEqual(new Set(["head"]));
-  const removes = screen.getAllByRole("button", { name: "Delete" });
-  expect(removes.map((button) => button.getAttribute("data-look"))).toEqual(removes.map(() => "secondary"));
+  const head = screen.getByRole("heading", { name: "Warehouses and Locations" }).closest("header")!;
+  expect(head.contains(screen.getByRole("button", { name: "Add Warehouse" }))).toBe(true);
+  // One card per warehouse, none around the Add.
+  expect(document.querySelectorAll("[data-card]")).toHaveLength(2);
 });
 
-test("adds a warehouse and a location at once, and deletes both", async () => {
-  const onCreateWarehouse = vi.fn(async () => null);
-  const onCreateLocation = vi.fn(async () => null);
+test("on its own it is its section, Add Warehouse in its heading row", async () => {
+  await act(async () => render(section({})));
+  const head = screen.getByRole("heading", { level: 2, name: "Warehouses and Locations" }).closest("header")!;
+  expect(head.contains(screen.getByRole("button", { name: "Add Warehouse" }))).toBe(true);
+});
+
+test("each warehouse is closed at first: its name, how many locations, Show Locations and Print Labels", async () => {
+  await act(async () => render(section({})));
+  expect(card("WORKSHOP").getByText("1 Location")).toBeTruthy();
+  expect(card("STORE").getByText("0 Locations")).toBeTruthy();
+  const show = card("WORKSHOP").getByRole("button", { name: "Show Locations" });
+  expect(show.getAttribute("aria-expanded")).toBe("false");
+  expect(screen.queryByRole("table")).toBeNull();
+  expect(card("WORKSHOP").getByRole("link", { name: "Print Labels" }).getAttribute("href")).toBe("/en/stock/label/w1");
+});
+
+test("opened, a compact table of its locations (code, label) with a search", async () => {
+  const many: Warehouse = {
+    ...workshop,
+    locations: [
+      ...workshop.locations,
+      {
+        id: "l2",
+        warehouseId: "w1",
+        warehouseIdentifier: "workshop",
+        code: "S-02",
+        position: 1,
+        labelCode: "4F8J0ZVY",
+      },
+    ],
+  };
+  await act(async () => render(section({ warehouses: [many, store] })));
+  await showLocations("WORKSHOP");
+  expect(card("WORKSHOP").getByRole("button", { name: "Hide Locations" }).getAttribute("aria-expanded")).toBe("true");
+  const table = within(screen.getByRole("table", { name: "Locations · WORKSHOP" }));
+  expect(table.getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Code", "Label", "Actions"]);
+  expect(table.getByRole("link", { name: "F-01" }).getAttribute("href")).toBe("/en/stock/location/7K3M9QXZ");
+  expect(table.getByText("4F8J0ZVY")).toBeTruthy();
+  const search = card("WORKSHOP").getByRole("searchbox", { name: "Search Locations" });
+  fireEvent.change(search, { target: { value: "4f8" } });
+  expect(table.queryByText("F-01")).toBeNull();
+  expect(table.getByText("S-02")).toBeTruthy();
+  fireEvent.change(search, { target: { value: "nothing" } });
+  expect(card("WORKSHOP").getByText("No location matches.")).toBeTruthy();
+  await act(async () => fireEvent.click(card("WORKSHOP").getByRole("button", { name: "Hide Locations" })));
+  expect(screen.queryByRole("table")).toBeNull();
+  await showLocations("STORE");
+  expect(card("STORE").getByText("No locations yet.")).toBeTruthy();
+});
+
+test("a location's Delete is in its row's More menu; a warehouse's in its own More menu", async () => {
   const onDeleteLocation = vi.fn(async () => null);
   const onDeleteWarehouse = vi.fn(async () => null);
-  render(section({ onCreateWarehouse, onCreateLocation, onDeleteLocation, onDeleteWarehouse }));
+  await act(async () => render(section({ onDeleteLocation, onDeleteWarehouse })));
+  expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+  await showLocations("WORKSHOP");
+  await menu("More for F-01", "Delete");
+  expect(onDeleteLocation).toHaveBeenCalledWith("l1");
+  expect(screen.queryByText("F-01")).toBeNull();
+  await menu("More for WORKSHOP", "Delete");
+  expect(onDeleteWarehouse).toHaveBeenCalledWith("w1");
+  expect(screen.queryByRole("heading", { name: "WORKSHOP" })).toBeNull();
+});
+
+test("adds a warehouse and a location at once", async () => {
+  const onCreateWarehouse = vi.fn(async () => null);
+  const onCreateLocation = vi.fn(async () => null);
+  await act(async () => render(section({ onCreateWarehouse, onCreateLocation })));
   fireEvent.click(screen.getByRole("button", { name: "Add Warehouse" }));
   fireEvent.change(screen.getByRole("textbox", { name: "Identifier" }), { target: { value: " annex " } });
   await act(async () => fireEvent.submit(screen.getByRole("textbox", { name: "Identifier" }).closest("form")!));
   expect(onCreateWarehouse).toHaveBeenCalledWith({ identifier: "annex" });
   expect(screen.getByRole("heading", { name: "ANNEX" })).toBeTruthy();
+  await showLocations("STORE");
   fireEvent.click(card("STORE").getByRole("button", { name: "Add Location" }));
   fireEvent.change(screen.getByRole("textbox", { name: "Code" }), { target: { value: "s-02" } });
   await act(async () => fireEvent.submit(screen.getByRole("textbox", { name: "Code" }).closest("form")!));
   expect(onCreateLocation).toHaveBeenCalledWith({ warehouseId: "w2", code: "S-02" });
   expect(screen.getByText("S-02")).toBeTruthy();
-  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Delete F-01" })));
-  expect(onDeleteLocation).toHaveBeenCalledWith("l1");
-  await act(async () => fireEvent.click(card("WORKSHOP").getByRole("button", { name: "Delete" })));
-  expect(onDeleteWarehouse).toHaveBeenCalledWith("w1");
-  expect(screen.queryByRole("heading", { name: "WORKSHOP" })).toBeNull();
 });
 
 test("takes a refused deletion back, cancels forms, and shows plain identifiers without links", async () => {
   const onDeleteLocation = vi.fn(async () => ({ reason: "storage-location-in-use" }));
-  render(
-    section({
-      onDeleteLocation,
-      warehouseName: undefined,
-      labelHref: undefined,
-      locationHref: undefined,
-      onDeleteWarehouse: undefined,
-      locale: "pt",
-    }),
+  await act(async () =>
+    render(
+      section({
+        onDeleteLocation,
+        warehouseName: undefined,
+        labelHref: undefined,
+        locationHref: undefined,
+        onDeleteWarehouse: undefined,
+        locale: "pt",
+      }),
+    ),
   );
   expect(screen.getByRole("heading", { name: "workshop" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Mais para workshop" })).toBeNull();
+  await act(async () => fireEvent.click(card("workshop").getByRole("button", { name: "Mostrar Localizações" })));
   expect(screen.queryByRole("link")).toBeNull();
-  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Eliminar F-01" })));
+  await menu("Mais para F-01", "Eliminar");
   expect(await screen.findByText("O histórico do stock refere esta localização, por isso fica.")).toBeTruthy();
   expect(screen.getByText("F-01")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Adicionar Armazém" }));
   fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
-  fireEvent.click(card("store").getByRole("button", { name: "Adicionar Localização" }));
+  fireEvent.click(card("workshop").getByRole("button", { name: "Adicionar Localização" }));
   fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
   expect(screen.queryByRole("textbox")).toBeNull();
 });
 
-test("shows a skeleton and no Add while the warehouses are on their way, then the empty state", async () => {
+test("shows a skeleton and Add disabled while the warehouses are on their way, then the empty state", async () => {
   render(section({ warehouses: new Promise(() => {}) }));
+  await act(async () => {});
   expect((screen.getByRole("button", { name: "Add Warehouse" }) as HTMLButtonElement).disabled).toBe(true);
   cleanup();
   await act(async () => render(section({ warehouses: Promise.resolve([]) })));
   expect(screen.getByText("No Warehouses Yet")).toBeTruthy();
 });
 
-test("hideTitle: under a section heading that already says it, the card has no title of its own", async () => {
+test("hideTitle: under a section heading that already says it, no title of its own", async () => {
   await act(async () => render(section({ hideTitle: true })));
   expect(screen.queryByRole("heading", { name: "Warehouses and Locations" })).toBeNull();
 });
@@ -158,6 +202,7 @@ test("a refused warehouse or location keeps its form open as typed, the refusal 
   await act(async () => fireEvent.submit(identifier.closest("form")!));
   expect(screen.queryByRole("textbox", { name: "Identifier" })).toBeNull();
 
+  await showLocations("STORE");
   fireEvent.click(card("STORE").getByRole("button", { name: "Add Location" }));
   fireEvent.change(screen.getByRole("textbox", { name: "Code" }), { target: { value: "s-01" } });
   await act(async () => fireEvent.submit(screen.getByRole("textbox", { name: "Code" }).closest("form")!));
@@ -180,6 +225,7 @@ test("a warehouse or location that failed to reach the server keeps its form ope
   fireEvent.change(screen.getByRole("textbox", { name: "Identifier" }), { target: { value: "annex" } });
   await act(async () => fireEvent.submit(screen.getByRole("textbox", { name: "Identifier" }).closest("form")!));
   expect(screen.getByRole("textbox", { name: "Identifier" }).getAttribute("aria-invalid")).toBeNull();
+  await showLocations("STORE");
   fireEvent.click(card("STORE").getByRole("button", { name: "Add Location" }));
   fireEvent.change(screen.getByRole("textbox", { name: "Code" }), { target: { value: "s-01" } });
   await act(async () => fireEvent.submit(screen.getByRole("textbox", { name: "Code" }).closest("form")!));
@@ -205,6 +251,7 @@ test("a warehouse identifier or location code already listed still asks the serv
   expect(notifications(identifier)).toContain("Another warehouse has that identifier.");
   // Listed once, never twice.
   expect(screen.getAllByRole("heading", { name: "STORE" })).toHaveLength(1);
+  await showLocations("WORKSHOP");
   fireEvent.click(card("WORKSHOP").getByRole("button", { name: "Add Location" }));
   const code = screen.getByRole("textbox", { name: "Code" });
   fireEvent.change(code, { target: { value: "f-01" } });

@@ -3,6 +3,7 @@ import { Suspense, use, useMemo, useState } from "react";
 import { ActionMenu } from "@sharadox/interface-web-library/action-menu";
 import { Button } from "@sharadox/interface-web-library/button";
 import { Card } from "@sharadox/interface-web-library/card";
+import { Section, SectionAction } from "@sharadox/interface-web-library/section";
 import { DataTable } from "@sharadox/interface-web-library/data-table";
 import { Dialog } from "@sharadox/interface-web-library/dialog";
 import { EmptyState } from "@sharadox/interface-web-library/empty-state";
@@ -138,17 +139,13 @@ function SectionView({
       : list.items
           .map(({ item }) => edited[item.id] ?? item)
           .toSorted((first, second) => first.name.localeCompare(second.name) * order);
-  return (
-    <Card
-      title={hideTitle ? undefined : say(STOCK_WORDS.item.items, locale)}
-      description={hideTitle ? undefined : say(STOCK_WORDS.item.itemsText, locale)}
-      actionPlace="head"
-      action={
+  const card = (
+    <Card>
+      <SectionAction>
         <Button look="secondary" icon="plus" disabled={items === undefined} onClick={() => open("")}>
           {say(STOCK_WORDS.item.add, locale)}
         </Button>
-      }
-    >
+      </SectionAction>
       <DataTable<StockItem>
         caption={say(STOCK_WORDS.item.items, locale)}
         rows={rows}
@@ -271,6 +268,13 @@ function SectionView({
         )}
       </Dialog>
     </Card>
+  );
+  return hideTitle ? (
+    card
+  ) : (
+    <Section title={say(STOCK_WORDS.item.items, locale)} description={say(STOCK_WORDS.item.itemsText, locale)}>
+      {card}
+    </Section>
   );
 }
 

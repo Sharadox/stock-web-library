@@ -42,4 +42,6 @@ export interface SupplierOrderSectionProperties {
   onPlace: (supplierOrderId: string) => Promise<ScreenAnswer>;
   onCancel: (supplierOrderId: string) => Promise<ScreenAnswer>;
   onRecordArrival: (arrival: ArrivalValues) => Promise<ScreenAnswer>;
+  /** No heading of its own, for a page section whose heading already says it (New Supplier Order goes to its row). */
+  hideTitle?: boolean;
 }

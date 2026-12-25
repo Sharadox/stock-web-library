@@ -268,13 +268,18 @@ onCreate, onUpdate, onDelete?, hideTitle? })`: the Items table (cards on phones)
   `StockItemForm` (`pending?`, `refusal?`: shown on its field) and `stockItemRefusalField(reason)` (types
   `StockItemValues`, `StockItemSupplierValues`, `SupplierChoice`, `StockItemField`).
 - **`warehouse-section`** `WarehouseSection({ locale, warehouses, warehouseName?, labelHref?, locationHref?,
-onCreateWarehouse, onDeleteWarehouse?, onCreateLocation, onDeleteLocation?, hideTitle? })`: Add Warehouse, then a
-  **`warehouse-card`** `WarehouseCard` per warehouse with its locations, Add Location and Print Labels. An identifier
+onCreateWarehouse, onDeleteWarehouse?, onCreateLocation, onDeleteLocation?, hideTitle? })`: Add Warehouse in the
+  section heading's row, then a **`warehouse-card`** `WarehouseCard` per warehouse, closed at first (its name, how many
+  locations, Show Locations, Print Labels, a More menu with Delete), opening to a search and a compact table of its
+  locations (code, label, a row's More menu with Delete), and Add Location. An identifier
   or a code already listed is never shown twice, yet still goes to the server, whose refusal shows on its field and as
   a notification.
-- The Items start by name, A to Z (the sort select shows it). `hideTitle` (both): no title of its own, under a section heading that already names it.
+- The Items start by name, A to Z (the sort select shows it). Each section is an interface `Section` with its Add
+  (Add Item, Add Warehouse, New Supplier Order) in its heading's row; `hideTitle` (all three): no heading of its own,
+  under a page section whose heading already names it, the Add going to that heading's row (interface
+  `SectionAction`).
 - **`supplier-order-section`** `SupplierOrderSection({ locale, orders, supplierName, stockItems, locations,
-warehouseName?, suppliers?, currency?, onCreate?, onUpdate?, onPlace, onCancel, onRecordArrival })`: tabs by state
+warehouseName?, suppliers?, currency?, onCreate?, onUpdate?, onPlace, onCancel, onRecordArrival, hideTitle? })`: tabs by state
   (Drafts, Arriving, Arrived, Canceled), a **`supplier-order-card`** `SupplierOrderCard` per order with Edit (a draft,
   with `onUpdate`), Place Order, Record Arrival and Cancel Order. With `onCreate` and `suppliers`, New Supplier Order
   first: the **`supplier-order-form`** `SupplierOrderForm` (a supplier, the supplier's reference, lines of a stock

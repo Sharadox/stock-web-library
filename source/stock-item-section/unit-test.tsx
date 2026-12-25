@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
+import { Section } from "@sharadox/interface-web-library/section";
 import { ToastProvider } from "@sharadox/interface-web-library/toast";
 import { StockItemSection } from "@sharadox/stock-web-library/stock-item-section";
 import type { StockItemSectionProperties } from "@sharadox/stock-web-library/stock-item-section/type";
@@ -86,9 +87,21 @@ test("shows each item's stock on hand, reserved and free, below its minimum, and
   fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close" }));
 });
 
-test("Add Item sits on the heading's line, so the table keeps the card's whole width", () => {
-  render(section({}));
-  expect(document.querySelector("[data-action-place]")!.getAttribute("data-action-place")).toBe("head");
+test("Add Item sits in its section heading's row, so the table keeps the card's whole width", async () => {
+  await act(async () => render(section({})));
+  const head = screen.getByRole("heading", { level: 2, name: "Items" }).closest("header")!;
+  expect(head.contains(screen.getByRole("button", { name: "Add Item" }))).toBe(true);
+  cleanup();
+  await act(async () =>
+    render(
+      <Section title="Items" description="What the company stocks." level={2}>
+        {section({ hideTitle: true })}
+      </Section>,
+    ),
+  );
+  expect(screen.getAllByRole("heading", { name: "Items" })).toHaveLength(1);
+  const outer = screen.getByRole("heading", { name: "Items" }).closest("header")!;
+  expect(outer.contains(screen.getByRole("button", { name: "Add Item" }))).toBe(true);
 });
 
 test("adds an item at once, then edits and deletes, each told to the server", async () => {
