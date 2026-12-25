@@ -141,6 +141,7 @@ function SectionView({
   return (
     <Card
       title={hideTitle ? undefined : say(STOCK_WORDS.item.items, locale)}
+      description={hideTitle ? undefined : say(STOCK_WORDS.item.itemsText, locale)}
       action={
         <Button look="secondary" icon="plus" disabled={items === undefined} onClick={() => open("")}>
           {say(STOCK_WORDS.item.add, locale)}

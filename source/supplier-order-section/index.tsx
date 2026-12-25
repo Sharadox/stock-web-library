@@ -261,6 +261,7 @@ function SectionView({
   return (
     <Card
       title={say(STOCK_WORDS.order.orders, locale)}
+      description={say(STOCK_WORDS.order.ordersText, locale)}
       {...(creating
         ? {
             action: (
