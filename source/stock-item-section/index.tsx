@@ -159,6 +159,7 @@ function SectionView({
             key: "name",
             label: say(STOCK_WORDS.item.name, locale),
             sortable: true,
+            wrap: true,
             cell: (item) => (
               <span className={pending.has(item.id) ? `${styles.name} ${styles.pending}` : styles.name}>
                 <strong>{item.name}</strong>
@@ -199,6 +200,7 @@ function SectionView({
           {
             key: "where",
             label: say(STOCK_WORDS.item.where, locale),
+            wrap: true,
             cell: (item) => (
               <StockPlaceList
                 locale={locale}

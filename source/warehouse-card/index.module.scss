@@ -1,8 +1,12 @@
 @use "style/stock" as *;
 
+/* The card's width decides (container query): below 480 px its head buttons show only their icons. */
+.frame {
+  container-type: inline-size;
+}
 .buttons {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
@@ -76,4 +80,14 @@
 }
 .pending {
   opacity: 0.6;
+}
+@container (max-width: 479.98px) {
+  .word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }

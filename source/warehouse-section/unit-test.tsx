@@ -260,3 +260,11 @@ test("a warehouse identifier or location code already listed still asks the serv
   expect(code.getAttribute("aria-invalid")).toBe("true");
   expect(notifications(code)).toContain(within(code.closest("form")!).getByRole("alert").textContent);
 });
+
+test("a warehouse's head buttons keep their words as their names and as tips, for a narrow card that shows only icons", async () => {
+  await act(async () => render(section({})));
+  for (const name of ["Show Locations", "Print Labels"]) {
+    const button = screen.getAllByRole(name === "Print Labels" ? "link" : "button", { name })[0]!;
+    expect(button.getAttribute("title")).toBe(name);
+  }
+});

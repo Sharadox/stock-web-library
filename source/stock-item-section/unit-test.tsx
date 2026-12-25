@@ -87,6 +87,13 @@ test("shows each item's stock on hand, reserved and free, below its minimum, and
   fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close" }));
 });
 
+test("the long columns (the name, where it is) wrap, so the table fits its card and nothing is cut", () => {
+  render(section({}));
+  const row = table().getByText("Linen").closest("tr")!;
+  expect(within(row).getByText("Workshop · F-03").closest("td")!.hasAttribute("data-wrap")).toBe(true);
+  expect(within(row).getByText("Linen").closest("td")!.hasAttribute("data-wrap")).toBe(true);
+});
+
 test("Add Item sits in its section heading's row, so the table keeps the card's whole width", async () => {
   await act(async () => render(section({})));
   const head = screen.getByRole("heading", { level: 2, name: "Items" }).closest("header")!;
