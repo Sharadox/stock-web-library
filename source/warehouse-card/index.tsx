@@ -59,7 +59,7 @@ export function WarehouseCard({
   );
   return (
     <div className={pending ? styles.pending : undefined} aria-busy={pending || undefined}>
-      <Card title={name} action={buttons}>
+      <Card title={name} description={null} action={buttons}>
         {locations.items.length === 0 ? (
           <p className={styles.none}>{say(STOCK_WORDS.warehouse.noLocations, locale)}</p>
         ) : (

@@ -40,6 +40,7 @@ function SectionView({ locale, warehouses, onCreateWarehouse, onDeleteWarehouse,
     <div className={styles.section}>
       <Card
         title={hideTitle ? undefined : say(STOCK_WORDS.warehouse.warehouses, locale)}
+        description={hideTitle ? undefined : say(STOCK_WORDS.warehouse.warehousesText, locale)}
         action={
           <Button look="secondary" icon="plus" disabled={warehouses === undefined || adding} onClick={() => open(true)}>
             {say(STOCK_WORDS.warehouse.add, locale)}

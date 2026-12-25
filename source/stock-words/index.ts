@@ -33,6 +33,10 @@ export const STOCK_WORDS = {
   },
   item: {
     items: { en: "Items", pt: "Artigos" },
+    itemsText: {
+      en: "Everything you keep in stock or buy, with its price, how much you have and where it is kept.",
+      pt: "Tudo o que tem em stock ou compra, com o seu preço, a quantidade que tem e onde está guardado.",
+    },
     add: { en: "Add Item", pt: "Adicionar Artigo" },
     edit: { en: "Edit Item", pt: "Editar Artigo" },
     name: { en: "Name", pt: "Nome" },
@@ -73,6 +77,10 @@ export const STOCK_WORDS = {
   },
   warehouse: {
     warehouses: { en: "Warehouses and Locations", pt: "Armazéns e Localizações" },
+    warehousesText: {
+      en: "The places where stock is kept, and the shelves or spots inside each one, so anyone can find an item.",
+      pt: "Os sítios onde o stock é guardado, e as prateleiras ou lugares dentro de cada um, para que qualquer pessoa encontre um artigo.",
+    },
     add: { en: "Add Warehouse", pt: "Adicionar Armazém" },
     identifier: { en: "Identifier", pt: "Identificador" },
     identifierHint: { en: "Lowercase words joined by hyphens.", pt: "Palavras em minúsculas unidas por hífenes." },
@@ -119,6 +127,10 @@ export const STOCK_WORDS = {
   },
   order: {
     orders: { en: "Supplier Orders", pt: "Encomendas a Fornecedores" },
+    ordersText: {
+      en: "What you order from suppliers, from the first draft until it arrives.",
+      pt: "O que encomenda aos fornecedores, desde o primeiro rascunho até chegar.",
+    },
     drafts: { en: "Drafts", pt: "Rascunhos" },
     arriving: { en: "Arriving", pt: "A Chegar" },
     arrived: { en: "Arrived", pt: "Chegaram" },
