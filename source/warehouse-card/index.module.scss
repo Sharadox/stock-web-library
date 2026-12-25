@@ -1,6 +1,6 @@
 @use "style/stock" as *;
 
-/* The card's width decides (container query): below 480 px its head buttons show only their icons. */
+/* The card's width decides (container query): below 340 px (a 320 px phone) its head buttons show only their icons; wider, their words fit on one row. */
 .frame {
   container-type: inline-size;
 }
@@ -81,7 +81,7 @@
 .pending {
   opacity: 0.6;
 }
-@container (max-width: 479.98px) {
+@container (max-width: 339.98px) {
   .word {
     position: absolute;
     width: 1px;
