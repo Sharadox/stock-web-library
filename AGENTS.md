@@ -42,6 +42,10 @@ Read the [workspace guide](https://github.com/Sharadox/sharadox-tool/blob/index/
 - **Names:** American English, no abbreviations, kebab case with acronyms whole (`type-script`, `git-hub`); actions named by their verb, object then verb (`contact-send`, `worktree-create`), never a noun form (see Naming in the workspace guide); one thing per file; folders singular.
 - **Secrets:** never printed, never committed; the tool's `with-credentials` gives a command the credentials it needs. Nothing that costs money without the owner's yes.
 - **Redirects** are always temporary (307/302).
+- **Stock rules:** history is never changed (movements and arrivals are immutable; stock on hand is only ever their
+  sum, the `stock_level` view); other domain libraries' things are plain ids listed in `STOCK_OUTSIDE_REFERENCES`,
+  keyed by the application that composes them; every refusal is a `StockRefusal` reason with words in `STOCK_WORDS`;
+  every action is also an operation in `createStockOperations`.
 - Keep it passing every check a real repository passes (100% coverage included).
 - **License:** Sharadox Open Source License (Licença de Código Aberto Sharadox), version 0.3.0. `LICENSE.md` is the only license file at the root; the texts are in `source/license/`. `package.json` says `"license": "SEE LICENSE IN LICENSE.md"`.
 

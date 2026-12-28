@@ -1,0 +1,67 @@
+@use "style/stock" as *;
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding-top: 8px;
+  border-top: 1px solid $line;
+}
+.what {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  color: $text;
+  text-align: start;
+  small {
+    color: $soft;
+    font-size: 13px;
+  }
+}
+.arrived {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  small {
+    color: $soft;
+    font-size: 13px;
+  }
+}
+.total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid $line;
+  color: $text;
+}
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  width: 100%;
+}
+.question {
+  margin: 0 0 16px;
+  color: $text;
+}
+.pending {
+  opacity: 0.6;
+}
