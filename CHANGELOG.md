@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/stock-web-library`, newest first.
 
+## 0.2.2
+
+Documentation from its JSDoc: documentation.json, llms.txt and a short README, written by documentation-generate; a shorter agent guide.
+
 ## 0.2.1
 
 A warehouse's Show Locations, Print Labels and More are an interface ButtonGroup: their words never wrap, and on a card too narrow for them they show only their icons, with tips (interface 0.6.1-development.103). The in-memory Postgres tests and their hooks get 60 seconds instead of Vitest's 10.
