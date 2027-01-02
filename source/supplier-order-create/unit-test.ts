@@ -76,12 +76,15 @@ test("creates drafts numbered per year, with lines, a reference, an expected day
     expect.objectContaining({ name: "supplier-order-placed" }),
     expect.anything(),
   );
+  // Without a clock of its own it numbers by today's year: today is pinned to a past year no other order uses, so the test
+  // doesn't depend on the day it runs (it broke on 2027-01-02, when the real year became the fixed clock's).
+  vi.useFakeTimers({ now: new Date("2020-06-01T10:00:00Z"), toFake: ["Date"] });
   const second = await createSupplierOrder(
     memory.database,
     { supplierPartyId: SUPPLIER, lines: [{ stockItemId: foam, quantity: 1, unitCostAmount: 1 }] },
     { currency: "EUR" },
-  );
-  expect(second.number).toMatch(/^PO-\d{4}-0001$/);
+  ).finally(() => vi.useRealTimers());
+  expect(second.number).toBe("PO-2020-0001");
   const third = await createSupplierOrder(
     memory.database,
     { supplierPartyId: SUPPLIER, lines: [{ stockItemId: foam, quantity: 1, unitCostAmount: 1 }] },
